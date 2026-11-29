@@ -7,12 +7,13 @@ an answer in the dashboard.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from linkedin_easy_apply.facts import (
     extract_resume_text,
     mapped_years_experience,
+    mapped_yes_no_rules,
 )
 from linkedin_easy_apply.question_capture import normalize_question, option_set_hash
 
@@ -102,15 +103,30 @@ def _yes_no(question: str, proposed: str = "", required: bool = True) -> SeedQue
     )
 
 
+def proposed_from_operator_rules(question: str, rules: Any) -> str:
+    """Yes/No hint only when the operator already mapped those keywords.
+
+    The seed catalog does not guess sponsorship, work authorization, relocation,
+    age, clearance, or prior employment. Those stay blank until a config rule
+    or a dashboard approval supplies them.
+    """
+    text = " ".join(str(question or "").casefold().split())
+    if not text:
+        return ""
+    for keywords, answer in mapped_yes_no_rules(rules):
+        if all(word.casefold() in text for word in keywords):
+            choice = str(answer).strip()
+            if choice in {"Yes", "No"}:
+                return choice
+    return ""
+
+
 def common_easy_apply_patterns() -> list[SeedQuestion]:
-    """Frequent LinkedIn Easy Apply prompts. Proposed values are review hints only."""
+    """Frequent LinkedIn Easy Apply prompts. No invented Yes/No answers."""
     return [
-        _yes_no(
-            "Will you now or in the future require sponsorship for an employment visa?",
-            "No",
-        ),
-        _yes_no("Are you legally authorized to work in the United States?", "Yes"),
-        _yes_no("Are you willing to relocate?", "Yes"),
+        _yes_no("Will you now or in the future require sponsorship for an employment visa?"),
+        _yes_no("Are you legally authorized to work in the United States?"),
+        _yes_no("Are you willing to relocate?"),
         _yes_no("Are you willing to work remotely?"),
         _yes_no("Are you willing to work hybrid?"),
         _yes_no("Are you willing to work on-site?"),
@@ -118,10 +134,10 @@ def common_easy_apply_patterns() -> list[SeedQuestion]:
         _yes_no("Are you at least 18 years of age?"),
         _yes_no("Are you willing to complete a background check?"),
         _yes_no("Are you willing to take a drug test?"),
-        _yes_no("Have you previously been employed by this company?", "No"),
-        _yes_no("Have you previously interviewed with this company?", "No"),
-        _yes_no("Are you currently employed by this company?", "No"),
-        _yes_no("Do you have an active security clearance?", "No"),
+        _yes_no("Have you previously been employed by this company?"),
+        _yes_no("Have you previously interviewed with this company?"),
+        _yes_no("Are you currently employed by this company?"),
+        _yes_no("Do you have an active security clearance?"),
         SeedQuestion(
             raw_question="How many years of professional experience do you have?",
             field_kind="number",
@@ -205,6 +221,7 @@ def build_seed_questions(
         )
         resume_text = extract_resume_text(resume_path)
     known_labels = {skill_label(skill) for skill in mapped_years_experience(years)}
+    rules = getattr(cfg, "yes_no_answers", [])
     catalog = [
         *common_easy_apply_patterns(),
         *years_prompts_from_config(years),
@@ -217,6 +234,10 @@ def build_seed_questions(
         if not identity[0] or identity in seen:
             continue
         seen.add(identity)
+        if seed.field_kind == "select" and not seed.proposed_value:
+            hinted = proposed_from_operator_rules(seed.raw_question, rules)
+            if hinted:
+                seed = replace(seed, proposed_value=hinted)
         unique.append(seed)
     return unique
 
