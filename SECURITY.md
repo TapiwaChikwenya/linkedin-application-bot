@@ -14,6 +14,11 @@ credentials, session cookies, resumes, application answers, screenshots, or save
 
 The project does not bypass CAPTCHA, multifactor authentication, platform limits, or security checks.
 
+The daily cap file `data/application_quota.json` is replaced atomically. If that file
+exists but cannot be parsed, the run treats the daily cap as already used. Deleting
+the file starts a new local day at zero. A damaged file must not reset the counter
+to zero, because that would let the run continue past the cap.
+
 LinkedIn's own help pages prohibit third-party software that automates activity on the site.
 This repository does not add stealth, challenge bypasses, or higher apply throughput. Operator
 controls (start, stop, Ollama stop, resume delete) reject cross-origin browser requests so a
