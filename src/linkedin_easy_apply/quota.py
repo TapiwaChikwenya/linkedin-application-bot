@@ -14,26 +14,49 @@ def _today() -> str:
     return datetime.now(timezone.utc).astimezone().date().isoformat()
 
 
+def unreadable_quota_count() -> int:
+    """Daily count used when the quota file exists but cannot be trusted.
+
+    A torn write used to parse as "zero applies today", which reopened the
+    cap. Returning the configured daily cap keeps the run stopped. It does
+    not raise the cap.
+    """
+    try:
+        from linkedin_easy_apply.operator_settings import resolve_application_caps
+
+        return max(1, int(resolve_application_caps()["max_per_day"]))
+    except (OSError, TypeError, ValueError, ImportError, AttributeError):
+        return 25
+
+
 def load_quota(path: str = DEFAULT_QUOTA_PATH) -> dict[str, Any]:
     try:
         with open(path, encoding="utf-8") as handle:
             payload = json.load(handle)
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+    except FileNotFoundError:
         return {"date": _today(), "count": 0}
+    except (json.JSONDecodeError, OSError, UnicodeError, ValueError):
+        return {"date": _today(), "count": unreadable_quota_count()}
+    if not isinstance(payload, dict):
+        return {"date": _today(), "count": unreadable_quota_count()}
     if payload.get("date") != _today():
         return {"date": _today(), "count": 0}
     try:
         count = int(payload.get("count", 0))
     except (TypeError, ValueError):
-        count = 0
+        count = unreadable_quota_count()
     return {"date": _today(), "count": max(0, count)}
 
 
 def save_quota(payload: dict[str, Any], path: str = DEFAULT_QUOTA_PATH) -> None:
     directory = os.path.dirname(path) or "."
     os.makedirs(directory, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
         json.dump(payload, handle)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
 
 
 def applications_today(path: str = DEFAULT_QUOTA_PATH) -> int:
