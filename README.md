@@ -60,7 +60,7 @@ From PowerShell in the project folder:
 
 Then click **Start run**. Close the dashboard window to stop the console (the worker can keep running until you click Stop). The dashboard window stays open so errors are readable. Do not type `Activate.ps1` or `linkedin-easy-apply.exe` from inside `.venv\Scripts`; PowerShell ignores files in the current folder unless they are prefixed with `.\`.
 
-The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
+The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** can store a higher cap; leave the ceilings at those defaults. LinkedIn publishes a daily limit and a speed limit and does not offer a higher allowance. See [running documentation](docs/running.md).
 
 The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM.
 
@@ -103,6 +103,26 @@ locally, leftover short fields can be generated from resume facts plus those app
 Approving Questions rows grows RAG memory; it does not fine-tune Ollama.
 See [docs/llm.md](docs/llm.md). Never put a password, session cookie, phone number, resume, or
 browser profile path in a committed file.
+
+## What the console ships
+
+Daily operation is `Start-Dashboard.cmd`, then **Start run**. The pieces below are in the current tree. Search keywords stay in `config.py`. Model, resume PDF, caps, schedule, work history, earliest start date, and applicant summary are on **Settings** (SQLite overlay; `.env` is the fallback).
+
+| Surface | What it does |
+|---|---|
+| Live | Run status. **Start run** starts Ollama (serves and pulls `llama3.2` if missing) then the worker. **Stop** stops the worker. **Login** opens the bot Firefox profile. |
+| Questions | Captured prompts. Approve or reject before an answer can be reused. **Generate seed questions** inserts pending rows only. Pending rows are not sent to the model. Email is a text field, not a select of `[email]`. |
+| Settings | Ollama model, resume PDF, per-run and per-day caps, local-timezone windows, work history, earliest start date, applicant summary. |
+| Applications | History of submitted, skipped, failed, and needs-review jobs. |
+| Diagnostics | Screenshots, saved HTML, and operator metrics at `GET /api/metrics`. |
+
+Caps count successful applies only. The daily count is the larger of `data/application_quota.json` and SQLite rows with status `applied` on the operator's local calendar day, so an imported text log cannot leave the file at zero. If that file exists but cannot be parsed, or `count` is not a non-negative integer, the day is treated as already used. Deleting the file starts the local day at zero. A window is checked on the weekdays you list; an overnight stretch such as Friday 22:00–06:00 does not continue on Saturday morning. Empty windows mean manual **Start run** only. The scheduler ticks about every 20 seconds, stops the worker outside a window, and stops Ollama when a run finishes.
+
+`linkedin-easy-apply` applies Settings onto the worker at startup. `python linkedin.py` does not call that overlay, so dashboard-only start date and work history stay on the `config.py` values for that entry point. Caps are still read from SQLite on each remaining-quota check when a store is passed.
+
+Approved answers are the RAG memory. The local model fills leftover short fields from the resume and those answers. It does not fine-tune Ollama, and it does not invent essays. Seed generation does not invent Yes/No for sponsorship, work authorization, relocation, age, prior employment, or clearance. The model is not handed a hardcoded US work-authorization Yes or sponsorship No.
+
+Details: [docs/dashboard.md](docs/dashboard.md), [docs/running.md](docs/running.md), [docs/llm.md](docs/llm.md), [docs/configuration.md](docs/configuration.md), [docs/metrics.md](docs/metrics.md), [SECURITY.md](SECURITY.md).
 
 ## Output and diagnostics
 
@@ -167,13 +187,6 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
   `LINKEDIN_APPLICANT_SUMMARY`. The local model will not invent essays.
 - Applications submitted through LinkedIn cannot generally be edited or withdrawn through Easy Apply.
 - Rapid or high-volume submissions may trigger platform limits.
-
-## Roadmap
-
-A local Llama sidecar scores job fit and fills leftover Easy Apply fields from
-approved RAG memory. See [llm.md](docs/llm.md). Daily operation is: open
-`Start-Dashboard.cmd`, click **Start run**. Search keywords stay in `config.py`;
-model / resume / caps / schedule are on **Settings**.
 
 ## License
 
