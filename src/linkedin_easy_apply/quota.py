@@ -29,6 +29,23 @@ def unreadable_quota_count() -> int:
         return 25
 
 
+def _trusted_count(raw_count: Any) -> int:
+    """Return a non-negative integer count, or the daily cap when it is not one.
+
+    ``bool`` is an ``int`` subclass, so ``int(False)`` is 0 and a file with
+    ``"count": false`` or ``"count": -1`` used to look like a fresh day.
+    """
+    if isinstance(raw_count, (bool, float)):
+        return unreadable_quota_count()
+    try:
+        count = int(raw_count)
+    except (TypeError, ValueError):
+        return unreadable_quota_count()
+    if count < 0:
+        return unreadable_quota_count()
+    return count
+
+
 def load_quota(path: str = DEFAULT_QUOTA_PATH) -> dict[str, Any]:
     try:
         with open(path, encoding="utf-8") as handle:
@@ -41,11 +58,7 @@ def load_quota(path: str = DEFAULT_QUOTA_PATH) -> dict[str, Any]:
         return {"date": _today(), "count": unreadable_quota_count()}
     if payload.get("date") != _today():
         return {"date": _today(), "count": 0}
-    try:
-        count = int(payload.get("count", 0))
-    except (TypeError, ValueError):
-        count = unreadable_quota_count()
-    return {"date": _today(), "count": max(0, count)}
+    return {"date": _today(), "count": _trusted_count(payload.get("count", 0))}
 
 
 def save_quota(payload: dict[str, Any], path: str = DEFAULT_QUOTA_PATH) -> None:
