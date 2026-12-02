@@ -38,6 +38,14 @@ def test_build_seed_questions_covers_patterns_and_config_years():
         seed for seed in seeds if seed.raw_question == "How many years of professional experience do you have?"
     )
     assert generic.proposed_value == ""
+    sponsor = next(seed for seed in seeds if "sponsorship" in seed.raw_question.casefold())
+    assert sponsor.proposed_value == "No"
+    authorized = next(seed for seed in seeds if "legally authorized" in seed.raw_question.casefold())
+    assert authorized.proposed_value == ""
+    relocate = next(seed for seed in seeds if "relocate" in seed.raw_question.casefold())
+    assert relocate.proposed_value == ""
+    clearance = next(seed for seed in seeds if "security clearance" in seed.raw_question.casefold())
+    assert clearance.proposed_value == ""
 
 
 def test_generate_seed_questions_is_idempotent_and_pending_only(tmp_path):
