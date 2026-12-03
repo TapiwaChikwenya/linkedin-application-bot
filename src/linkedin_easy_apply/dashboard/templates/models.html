@@ -29,7 +29,7 @@
       </section>
       <section class="memory-panel">
         <h2>Schedule</h2>
-        <p class="muted">Machine local time. Empty = manual Start only. Auto Start/Stop uses the same header buttons. 00:00–23:59 is all day.</p>
+        <p class="muted">Machine local time. The background service starts and stops the run inside this window with no console open. Empty = manual Start only. 00:00–23:59 is all day. A finished window does not start again until the next one. Stop holds the current window until Start run.</p>
         <div class="toolbar" id="dayChips">
           <button class="chip" type="button" data-day="0">mon</button>
           <button class="chip" type="button" data-day="1">tue</button>
@@ -45,6 +45,15 @@
           <button id="saveSchedBtn" class="btn-ghost" type="button">Save window</button>
           <button id="clearSchedBtn" class="btn-ghost" type="button">Clear (manual)</button>
           <span class="muted" id="schedStatus"></span>
+        </div>
+      </section>
+      <section class="memory-panel">
+        <h2>Background</h2>
+        <p class="muted">No console window. Closing the browser does not stop a saved schedule. Sign-in start is what runs the next Windows login. Quit stops the host until you open Start-Dashboard again.</p>
+        <div class="toolbar">
+          <button id="autostartBtn" class="btn-ghost" type="button">Start when I sign in</button>
+          <button id="serviceStopBtn" class="btn-ghost" type="button">Quit background service</button>
+          <span class="muted" id="serviceStatus"></span>
         </div>
       </section>
       <section class="memory-panel">
@@ -98,6 +107,7 @@
 <script>
 const selectedDays = new Set([0,1,2,3,4]);
 let lastAssistant = "";
+let autostartOn = false;
 function formatSize(bytes) {
   const n = Number(bytes) || 0;
   if (n < 1024) return n + " B";
@@ -180,6 +190,23 @@ async function loadSettings() {
   }
   const chat = await fetch("/api/models/chat").then(r => r.json()).catch(() => ({messages: []}));
   renderChat(chat.messages || []);
+  await loadService();
+}
+async function loadService() {
+  const status = document.getElementById("serviceStatus");
+  if (!status) return;
+  const payload = await fetch("/api/service").then(r => r.json()).catch(() => ({}));
+  const auto = payload.autostart || {};
+  autostartOn = Boolean(auto.enabled);
+  if (auto.supported === false) {
+    status.textContent = "sign-in start is Windows-only";
+    return;
+  }
+  const host = payload.host_mode === "background"
+    ? "running in the background"
+    : "foreground process";
+  const signin = auto.enabled ? "sign-in start on" : "sign-in start off";
+  status.textContent = [host, signin, auto.error].filter(Boolean).join(" · ");
 }
 document.getElementById("dayChips").onclick = (event) => {
   const btn = event.target.closest("[data-day]");
@@ -236,6 +263,24 @@ document.getElementById("saveSchedBtn").onclick = async () => {
   });
   document.getElementById("schedStatus").textContent = result.error || (result.schedule && result.schedule.reason) || "saved";
   await refreshHeader();
+};
+document.getElementById("autostartBtn").onclick = async () => {
+  const status = document.getElementById("serviceStatus");
+  status.textContent = autostartOn ? "turning sign-in start off…" : "turning sign-in start on…";
+  const response = await fetchWithTimeout("/api/service/autostart", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({enabled: !autostartOn})
+  }, 20000);
+  const result = await response.json().catch(() => ({}));
+  status.textContent = result.error || result.message || (response.ok ? "saved" : "failed");
+  await loadService();
+};
+document.getElementById("serviceStopBtn").onclick = async () => {
+  const status = document.getElementById("serviceStatus");
+  status.textContent = "stopping background service…";
+  const result = await api("POST", "/api/service/stop", {});
+  status.textContent = result.error || result.message || "stopped";
 };
 document.getElementById("clearSchedBtn").onclick = async () => {
   const result = await api("POST", "/api/settings", {schedule_windows: []});

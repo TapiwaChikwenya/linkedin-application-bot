@@ -1,8 +1,10 @@
 # Architecture
 
-`Start-Dashboard.cmd` serves the operator console on `127.0.0.1:8787`. That is the daily
-entrypoint. **Start run** launches `python -u -m linkedin_easy_apply` from the project
-`.venv` after ensuring Ollama. `Start-Bot.cmd` remains an optional headless fallback.
+`Start-Dashboard.vbs` starts a windowless host (`pythonw -m linkedin_easy_apply --service`)
+and opens `http://127.0.0.1:8787`. The host owns the schedule. Closing the browser does
+not stop it. A per-user sign-in task starts the same host after reboot. **Start run**
+launches `python -u -m linkedin_easy_apply` from the project `.venv` after ensuring
+Ollama, with no console window. `Start-Bot.cmd` remains an optional fallback.
 Job outcomes are stored in `data/assistant.sqlite`; daily text logs are still written and imported into
 SQLite. The console script in `linkedin_easy_apply.cli` validates configuration, waits if the Firefox profile is locked, and
 delegates to the workflow in `linkedin.py`. Human pacing and application caps live in
@@ -14,7 +16,10 @@ in `utils.py`, while `config.py` contains non-secret policy and truthful answer 
 
 ```mermaid
 flowchart TD
-  A[Start-Dashboard.cmd] --> B[Console 127.0.0.1:8787]
+  A[Start-Dashboard.vbs] --> A2[pythonw --service no console]
+  S[Windows sign-in task] --> A2
+  A2 --> H0[Schedule loop]
+  A --> B[Browser 127.0.0.1:8787]
   B --> C{Login needed?}
   C -->|yes| D[Header Login Firefox profile]
   D --> E[Sign in close Firefox]
@@ -91,7 +96,9 @@ columns with SQL `GROUP BY` for today and the last 7 days. See [operator metrics
 | Sector / market / location | `linkedin_easy_apply.job_metrics` |
 | Caps | `linkedin_easy_apply.quota` |
 | SQLite overlay for model, resume, caps, schedule | `linkedin_easy_apply.operator_settings` |
-| Auto Start/Stop from schedule windows | `linkedin_easy_apply.scheduler` (`RunScheduler`) |
+| Auto Start/Stop from schedule windows | `linkedin_easy_apply.scheduler` (`RunScheduler`, state in SQLite) |
+| Windowless host | `linkedin_easy_apply.session` (`--service`, detached `pythonw`) |
+| Windows sign-in task | `linkedin_easy_apply.autostart` (`LinkedIn Easy Apply`) |
 
 The dashboard process and the worker process open **short-lived WAL** connections with
 `busy_timeout=2500`. Questions approve/reject run in a thread pool so a SQLite wait
@@ -125,11 +132,14 @@ upload into `data/resumes/` (gitignored), daily/run caps, and local-timezone
 schedule windows. `.env` remains the fallback (`OLLAMA_MODEL`,
 `LINKEDIN_RESUME_PATH`, `LINKEDIN_MAX_APPLICATIONS_PER_*`).
 
-`run_dashboard` starts `RunScheduler` (`enable_scheduler=True`). The first check
-runs as soon as the dashboard is up, then about every 20 seconds. Empty windows
-mean **manual Start only**. Windows use the machine local timezone. An open
-window starts the worker; a crash inside that window starts it again. A finished
-run, or Stop from the header, stays down until the next window or a manual Start.
+`run_dashboard` starts `RunScheduler` (`enable_scheduler=True`) inside the background
+host. The first check runs as soon as the host is up, then about every 20 seconds.
+Empty windows mean **manual Start only**. Windows use the machine local timezone.
+An open window starts the worker; a crash inside that window starts it again. A
+finished run, or Stop from the header, stays down until the next window or a
+manual Start. That decision is stored in SQLite so restarting the host does not
+launch a second run for a window that already finished. Sign-in autostart is
+installed on host start unless Settings turned it off.
 Closing the window, finishing the run, or Stop also stops local Ollama, including
 a server the dashboard did not launch.
 

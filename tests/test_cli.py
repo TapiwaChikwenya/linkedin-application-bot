@@ -13,6 +13,12 @@ def test_dashboard_flag():
     assert build_parser().parse_args(["--dashboard"]).dashboard is True
 
 
+def test_service_flag():
+    args = build_parser().parse_args(["--service"])
+    assert args.service is True
+    assert args.dashboard is False
+
+
 def test_pending_questions_flag():
     args = build_parser().parse_args(["--pending-questions"])
     assert args.pending_questions is True

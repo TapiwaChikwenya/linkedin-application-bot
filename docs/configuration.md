@@ -151,6 +151,8 @@ remains the fallback when SQLite has no override.
 | `max_applications_per_run` | Integer cap, max 500 |
 | `max_applications_per_day` | Integer cap, max 500, **local** calendar day |
 | `schedule_windows` | JSON list of `{days, start, end}`. Empty = manual Start only |
+| `autostart` | `1` or `0`. Windows sign-in task for the background host. Empty installs on next host start |
+| `scheduler_started_for` | Window key already started. Stops a restart from applying twice |
 
 `days` are Monday=0 … Sunday=6 (names `mon`…`sun` also parse). `start` / `end`
 are `HH:MM`. Comparison uses `datetime.now().astimezone()` — the operator's
@@ -165,7 +167,9 @@ project root).
 - Same `assistant.sqlite` as jobs/questions
 - Dashboard **Settings** (`/models`) to write keys
 - `linkedin_easy_apply.scheduler.RunScheduler` (immediate check, then 20s tick;
-  started by `run_dashboard` with `enable_scheduler=True`)
+  started by the background host with `enable_scheduler=True`)
+- `linkedin_easy_apply.session` keeps that host alive without a console
+- `linkedin_easy_apply.autostart` registers the Windows sign-in task
 
 ### Functional flow
 

@@ -410,7 +410,7 @@ land in SQLite `operator_settings`. Resume bytes stay under `data/resumes/`
 In scope: header **Settings** (`/models` and `/settings` render `models.html`),
 Ollama picker + pull, PDF upload / activate / delete, cap editors, schedule
 day chips + start/end, optional model chat (local history in `chat_messages`),
-`RunScheduler` started from `run_dashboard`.
+`RunScheduler` runs inside the background host (`run_dashboard`, no console). Sign-in start brings that host back after reboot. Closing the browser does not stop the schedule.
 
 Out of scope: rewriting `config.py` keywords/salary, fine-tuning, uploading the
 resume off-box. Empty schedule windows stay **manual Start only**.
@@ -626,10 +626,10 @@ pending-question count.
 
 ## Troubleshooting
 
-- `WinError 10048` / exit code 3 on startup: port 8787 is already taken, usually by a
-  previous dashboard whose console window is gone. The next `Start-Dashboard.cmd`
-  stops that previous dashboard process only (not its worker) and listens again.
-  If the port belongs to a different program, the console says so and leaves it alone.
+- `WinError 10048` / exit code 3 on startup: port 8787 is already taken. If the
+  listener is a previous Easy Apply host, the next start replaces that host only
+  (not its worker). If the port belongs to a different program, startup stops and
+  leaves it alone. A windowless launch shows a dialog and writes `data/logs/`.
 - Questions or `/api/questions` returns 404: the dashboard process is still running an
   older `app.py`. Stop only the dashboard Python on port 8787 (do not `taskkill /T` —
   that can take the worker with it), then start `Start-Dashboard.cmd` again.

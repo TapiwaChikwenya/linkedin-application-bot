@@ -163,6 +163,57 @@ def test_scheduler_does_not_restart_after_operator_stop(tmp_path):
     assert calls["start"] == 2
 
 
+def test_finished_window_is_remembered_after_restart(tmp_path):
+    scheduler, calls, alive, outcome, inside = _open_scheduler(tmp_path)
+    scheduler.tick(now=inside)
+    alive["value"] = False
+    outcome["value"] = "completed"
+    assert scheduler.tick(now=inside)["reason"] == "run finished"
+    restarted = RunScheduler(
+        scheduler.store,
+        start_run=lambda: calls.__setitem__("start", calls["start"] + 1) or {"ok": True},
+        stop_run=lambda: None,
+        is_alive=lambda: False,
+        clock=lambda: inside,
+        run_status=lambda: "completed",
+    )
+    decision = restarted.tick(now=inside)
+    assert decision["reason"] == "run finished"
+    assert calls["start"] == 1
+
+
+def test_crashed_window_restarts_after_process_bounce(tmp_path):
+    scheduler, calls, _alive, _outcome, inside = _open_scheduler(tmp_path)
+    assert scheduler.tick(now=inside)["action"] == "start"
+    restarted = RunScheduler(
+        scheduler.store,
+        start_run=lambda: calls.__setitem__("start", calls["start"] + 1) or {"ok": True},
+        stop_run=lambda: None,
+        is_alive=lambda: False,
+        clock=lambda: inside,
+        run_status=lambda: "crashed",
+    )
+    assert restarted.tick(now=inside)["action"] == "start"
+    assert calls["start"] == 2
+
+
+def test_operator_hold_is_remembered_after_restart(tmp_path):
+    scheduler, calls, _alive, _outcome, inside = _open_scheduler(tmp_path)
+    scheduler.tick(now=inside)
+    scheduler.note_operator_stop()
+    restarted = RunScheduler(
+        scheduler.store,
+        start_run=lambda: calls.__setitem__("start", calls["start"] + 1) or {"ok": True},
+        stop_run=lambda: None,
+        is_alive=lambda: False,
+        clock=lambda: inside,
+        run_status=lambda: "stopped",
+    )
+    held = restarted.tick(now=inside)
+    assert held["reason"] == "stopped by operator"
+    assert calls["start"] == 1
+
+
 def test_scheduler_loop_ticks_before_waiting(tmp_path):
     scheduler, calls, _alive, _outcome, _inside = _open_scheduler(tmp_path)
 

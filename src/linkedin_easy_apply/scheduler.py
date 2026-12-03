@@ -8,7 +8,12 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from linkedin_easy_apply.operator_settings import schedule_status
+from linkedin_easy_apply.operator_settings import (
+    SETTING_SCHEDULER_HOLD,
+    SETTING_SCHEDULER_RELEASED,
+    SETTING_SCHEDULER_STARTED,
+    schedule_status,
+)
 from linkedin_easy_apply.store import Store
 
 log = logging.getLogger(__name__)
@@ -28,6 +33,8 @@ class RunScheduler:
     A window that is already open starts on the first tick, not after a full
     interval. A crashed worker is started again. A completed run, or a Stop
     from the operator, stays down until the next window or a manual Start.
+    That memory is stored in SQLite so a background-service restart does not
+    launch a second run for a window that already finished.
     """
 
     def __init__(
@@ -63,6 +70,49 @@ class RunScheduler:
         self.last_action = ""
         self.last_error = ""
         self.last_reason = ""
+        self._load_persisted()
+
+    def _remember(self, key: str, value: str) -> None:
+        try:
+            if self.store.get_setting(key, "") == value:
+                return
+            self.store.set_setting(key, value)
+        except Exception as exc:  # noqa: BLE001 - persistence must not kill the loop
+            log.warning("scheduler could not persist %s: %s", key, exc.__class__.__name__)
+
+    def _load_persisted(self) -> None:
+        try:
+            self._started_for = self.store.get_setting(SETTING_SCHEDULER_STARTED, "") or ""
+            self._operator_hold = self.store.get_setting(SETTING_SCHEDULER_HOLD, "") or ""
+            self._released_for = self.store.get_setting(SETTING_SCHEDULER_RELEASED, "") or ""
+        except Exception as exc:  # noqa: BLE001 - a store blip must not kill startup
+            log.warning("scheduler could not load state: %s", exc.__class__.__name__)
+
+    def _set_started(self, value: str) -> None:
+        text = str(value or "")
+        if self._started_for == text:
+            return
+        self._started_for = text
+        self._remember(SETTING_SCHEDULER_STARTED, text)
+
+    def _set_hold(self, value: str) -> None:
+        text = str(value or "")
+        if self._operator_hold == text:
+            return
+        self._operator_hold = text
+        self._remember(SETTING_SCHEDULER_HOLD, text)
+
+    def _set_released(self, value: str) -> None:
+        text = str(value or "")
+        if self._released_for == text:
+            return
+        self._released_for = text
+        self._remember(SETTING_SCHEDULER_RELEASED, text)
+
+    def _clear_window_memory(self) -> None:
+        self._set_started("")
+        self._set_hold("")
+        self._set_released("")
 
     def _status(self) -> str:
         if self._run_status is not None:
@@ -78,13 +128,13 @@ class RunScheduler:
         """Keep this open window from immediately starting the worker again."""
         status = schedule_status(self.store, now=self._clock())
         if status.get("enabled") and status.get("active"):
-            self._operator_hold = str(status.get("window_key") or "open")
+            self._set_hold(str(status.get("window_key") or "open"))
             self.last_reason = "stopped by operator"
         else:
-            self._operator_hold = ""
+            self._set_hold("")
 
     def clear_operator_hold(self) -> None:
-        self._operator_hold = ""
+        self._set_hold("")
 
     def evaluate(self, now: datetime | None = None) -> dict[str, Any]:
         status = schedule_status(self.store, now=now or self._clock())
@@ -93,7 +143,7 @@ class RunScheduler:
         if status.get("active"):
             key = str(status.get("window_key") or "")
             if self._is_alive():
-                self._started_for = key
+                self._set_started(key)
                 return {"action": "idle", "schedule": status, "reason": "already running"}
             if key and self._operator_hold == key:
                 return {
@@ -108,9 +158,7 @@ class RunScheduler:
                     "reason": "run finished",
                 }
             return {"action": "start", "schedule": status, "reason": "window open"}
-        self._started_for = ""
-        self._operator_hold = ""
-        self._released_for = ""
+        self._clear_window_memory()
         if self._is_alive():
             return {"action": "stop", "schedule": status, "reason": "window closed"}
         return {"action": "idle", "schedule": status, "reason": "outside schedule"}
@@ -135,7 +183,7 @@ class RunScheduler:
                     ok = bool(result.get("ok", True))
                     error = str(result.get("error") or "")
                 if ok:
-                    self._started_for = str((decision.get("schedule") or {}).get("window_key") or "")
+                    self._set_started(str((decision.get("schedule") or {}).get("window_key") or ""))
                     self.last_action = "start"
                     self.last_error = ""
                     log.info("scheduler started worker window=%s", self._started_for)
@@ -158,7 +206,7 @@ class RunScheduler:
                 key = str((decision.get("schedule") or {}).get("window_key") or "")
                 if key and self._released_for != key:
                     self._release()
-                    self._released_for = key
+                    self._set_released(key)
                     log.info("scheduler released Ollama after run finished")
                 self.last_action = "finish"
                 self.last_error = ""

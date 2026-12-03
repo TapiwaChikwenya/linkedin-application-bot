@@ -3,6 +3,7 @@ from linkedin_easy_apply.dashboard.bind import is_dashboard_command, prepare_das
 
 def test_dashboard_command_requires_the_dashboard_flag():
     assert is_dashboard_command("python -m linkedin_easy_apply --dashboard") is True
+    assert is_dashboard_command("pythonw.exe -m linkedin_easy_apply --service") is True
     assert is_dashboard_command("python -m linkedin_easy_apply") is False
 
 

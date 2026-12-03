@@ -18,7 +18,9 @@ ProbeFn = Callable[[str, int], bool]
 
 def is_dashboard_command(command: str) -> bool:
     text = (command or "").lower()
-    return "linkedin_easy_apply" in text and "--dashboard" in text
+    if "linkedin_easy_apply" not in text:
+        return False
+    return "--dashboard" in text or "--service" in text
 
 
 def port_is_open(host: str, port: int) -> bool:
@@ -146,7 +148,7 @@ def prepare_dashboard_port(
             "error": (
                 "Port "
                 + str(port)
-                + " is already in use. Close the other Easy Apply console, then start again."
+                + " is already in use. Close the other Easy Apply background service, then start again."
             ),
         }
     for pid in pids:

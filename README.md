@@ -38,7 +38,7 @@ storing an account password. See [configuration documentation](docs/configuratio
 
 The easiest way to run it on Windows is to double-click **one** shortcut:
 
-- `Start-Dashboard.cmd` — opens the operator console at `http://127.0.0.1:8787`. That is the only `.cmd` you need after setup.
+- `Start-Dashboard.vbs` — starts the background host with no console and opens `http://127.0.0.1:8787`. `Start-Dashboard.cmd` does the same thing. That is the only shortcut you need after setup.
 
 From the console:
 
@@ -50,7 +50,7 @@ From the console:
 - **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, and optional local-timezone run windows.
 - Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). See [docs/metrics.md](docs/metrics.md).
 
-You do **not** need `Start-Bot.cmd`, `Start-Ollama.cmd`, or `Login-LinkedIn.cmd` once the dashboard is open. Those files remain as optional fallbacks (headless worker, a manual `ollama pull`, or login from Explorer).
+You do **not** need `Start-Bot.cmd`, `Start-Ollama.cmd`, or `Login-LinkedIn.cmd` once the host is running. Those files remain as optional fallbacks (a visible worker console, a manual `ollama pull`, or login from Explorer).
 
 From PowerShell in the project folder:
 
@@ -58,7 +58,7 @@ From PowerShell in the project folder:
 .\Start-Dashboard.cmd
 ```
 
-Then click **Start run**. Close the dashboard window to stop the console (the worker can keep running until you click Stop). The dashboard window stays open so errors are readable. Do not type `Activate.ps1` or `linkedin-easy-apply.exe` from inside `.venv\Scripts`; PowerShell ignores files in the current folder unless they are prefixed with `.\`.
+Then click **Start run**. The command window exits. Closing the browser does not stop scheduled runs. Settings **Quit background service** stops the host. Settings **Start when I sign in** registers the Windows logon task so the next sign-in brings the schedule back. Logs are in `data\logs\`. Do not type `Activate.ps1` or `linkedin-easy-apply.exe` from inside `.venv\Scripts`; PowerShell ignores files in the current folder unless they are prefixed with `.\`.
 
 The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
 
@@ -143,7 +143,8 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
 
 ```text
 .
-├── Start-Dashboard.cmd       # the only required shortcut: opens 127.0.0.1:8787
+├── Start-Dashboard.vbs       # windowless launcher: background host + browser
+├── Start-Dashboard.cmd       # same launcher, for an existing shortcut
 ├── Start-Ollama.cmd          # optional fallback: pull llama3.2 by hand
 ├── Start-Bot.cmd             # optional fallback: worker without the dashboard
 ├── Login-LinkedIn.cmd        # optional fallback: same as dashboard Login

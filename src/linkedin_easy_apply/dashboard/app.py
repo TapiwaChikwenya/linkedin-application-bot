@@ -44,8 +44,10 @@ from linkedin_easy_apply.worker import PROFILE_LOCK_ERROR, WorkerManager
 
 START_CONTRACT = (
     "Start run = Ollama + worker. Login opens the bot Firefox profile at LinkedIn. "
-    "With this console open you do not need Start-Bot.cmd or Start-Ollama.cmd."
+    "Scheduled runs keep going after you close this browser. "
+    "Quit the background service from Settings."
 )
+SERVICE_SHUTDOWN_DELAY_SEC = 0.4
 
 SAFE_ARTIFACT = re.compile(r"^(easy_apply_(failure|page)|job_load)_[A-Za-z0-9._-]+$")
 EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
@@ -453,6 +455,7 @@ def create_app(
     ollama: OllamaManager | None = None,
     data_dir: str = "data",
     enable_scheduler: bool = False,
+    host_mode: str = "console",
 ) -> FastAPI:
     store = store or Store(default_store_path())
     worker = worker or WorkerManager(store, project_root=project_root())
@@ -463,6 +466,8 @@ def create_app(
     app.state.worker = worker
     app.state.ollama = ollama
     app.state.data_dir = data_dir
+    app.state.host_mode = host_mode or "console"
+    app.state.request_shutdown = None
     start_gate = threading.Lock()
     scheduler_holder: dict[str, RunScheduler | None] = {"item": None}
 
@@ -562,6 +567,7 @@ def create_app(
             },
             "schedule": schedule,
             "scheduler": _scheduler_view(),
+            "host_mode": str(getattr(app.state, "host_mode", "console") or "console"),
             "profile_locked": locked,
             "events": events,
             "llm": llm,
@@ -680,28 +686,45 @@ def create_app(
         )
         return result
 
-    def start_run_job(*, scheduled: bool = False) -> JSONResponse:
+    def start_run_job(*, scheduled: bool = False) -> dict[str, Any]:
         import config
         from linkedin_easy_apply.dashboard.operator import OUTSIDE_SCHEDULE
 
+        def rejected(
+            error: str,
+            *,
+            status_code: int = 409,
+            extra: dict[str, Any] | None = None,
+        ) -> dict[str, Any]:
+            worker.last_error = error
+            payload: dict[str, Any] = {
+                "ok": False,
+                "error": error,
+                "ollama": ollama.status(),
+                "status_code": status_code,
+            }
+            if extra:
+                payload.update(extra)
+            return payload
+
         if not start_gate.acquire(blocking=False):
-            return fail_start("Start is already in progress.")
+            return rejected("Start is already in progress.")
         try:
             from linkedin_easy_apply.runlog import event
 
             event("start run scheduled=" + str(bool(scheduled)))
             sched = schedule_status(store)
             if sched.get("enabled") and not sched.get("active") and not scheduled:
-                return fail_start(OUTSIDE_SCHEDULE, extra={"schedule": sched})
+                return rejected(OUTSIDE_SCHEDULE, extra={"schedule": sched})
             current = worker.status()
             if current.get("alive"):
-                return fail_start(
+                return rejected(
                     "A worker is already running.",
                     extra={"pid": current.get("pid")},
                 )
             profile = getattr(config, "firefoxProfileRootDir", "")
             if profile and is_profile_locked(profile):
-                return fail_start(PROFILE_LOCK_ERROR)
+                return rejected(PROFILE_LOCK_ERROR)
             ollama_result = ollama.ensure()
             result = worker.start(profile)
             result["ollama"] = ollama_result
@@ -718,18 +741,25 @@ def create_app(
                     error = error + " Ollama: " + ollama_detail
                 result["error"] = error
                 worker.last_error = error
-                return JSONResponse(result, status_code=409)
+                result["status_code"] = 409
+                return result
             worker.last_error = ""
-            return JSONResponse(result, status_code=200)
+            result["status_code"] = 200
+            return result
         finally:
             start_gate.release()
+
+    def _json_result(result: dict[str, Any]) -> JSONResponse:
+        payload = dict(result)
+        code = int(payload.pop("status_code", 200 if payload.get("ok", True) else 409))
+        return JSONResponse(payload, status_code=code)
 
     @app.post("/api/run/start")
     def api_start() -> JSONResponse:
         item = scheduler_holder["item"]
         if item is not None:
             item.clear_operator_hold()
-        return start_run_job(scheduled=False)
+        return _json_result(start_run_job(scheduled=False))
 
     @app.post("/api/run/stop")
     def api_stop() -> dict[str, Any]:
@@ -866,16 +896,10 @@ def create_app(
     )
 
     def _scheduler_start() -> dict[str, Any]:
-        response = start_run_job(scheduled=True)
-        payload = getattr(response, "body", b"{}")
-        try:
-            parsed = json.loads(payload.decode("utf-8") if isinstance(payload, (bytes, bytearray)) else payload)
-        except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
-            parsed = {"ok": getattr(response, "status_code", 500) < 400}
-        if not isinstance(parsed, dict):
-            parsed = {"ok": False, "error": "scheduled start failed"}
-        parsed.setdefault("ok", getattr(response, "status_code", 500) < 400)
-        return parsed
+        result = start_run_job(scheduled=True)
+        result.pop("status_code", None)
+        result.setdefault("ok", False)
+        return result
 
     scheduler = RunScheduler(
         store,
@@ -889,13 +913,92 @@ def create_app(
     if enable_scheduler:
         scheduler.start()
 
+    def _service_view() -> dict[str, Any]:
+        from linkedin_easy_apply.autostart import TASK_NAME, query_logon_task
+        from linkedin_easy_apply.operator_settings import SETTING_AUTOSTART, SETTING_AUTOSTART_ERROR
+
+        auto = query_logon_task()
+        auto["preference"] = store.get_setting(SETTING_AUTOSTART, "")
+        auto["task"] = auto.get("task") or TASK_NAME
+        stored_error = store.get_setting(SETTING_AUTOSTART_ERROR, "")
+        if stored_error and not auto.get("error"):
+            auto["error"] = stored_error
+        return {
+            "ok": True,
+            "host_mode": str(getattr(app.state, "host_mode", "console") or "console"),
+            "pid": os.getpid(),
+            "autostart": auto,
+        }
+
+    @app.get("/api/service")
+    def api_service() -> dict[str, Any]:
+        return _service_view()
+
+    @app.post("/api/service/autostart")
+    async def api_service_autostart(request: Request) -> JSONResponse:
+        require_same_origin(request)
+        from linkedin_easy_apply.autostart import set_logon_task
+
+        body = await mutation_payload(request)
+        enabled_value = body.get("enabled")
+        if isinstance(enabled_value, bool):
+            enabled = enabled_value
+        else:
+            enabled = str(enabled_value or "").strip().lower() in {"1", "true", "yes", "on"}
+        result = set_logon_task(store, project_root(), enabled)
+        result["host_mode"] = str(getattr(app.state, "host_mode", "console") or "console")
+        code = 200 if result.get("ok") else 409
+        return JSONResponse(result, status_code=code)
+
+    @app.post("/api/service/stop")
+    def api_service_stop(request: Request) -> JSONResponse:
+        require_same_origin(request)
+        item = scheduler_holder["item"]
+        if item is not None:
+            item.note_operator_stop()
+        stopped = _stop_worker_and_ollama()
+        callback = getattr(app.state, "request_shutdown", None)
+        if not callable(callback):
+            return JSONResponse(
+                {
+                    "ok": False,
+                    "error": "This process is not the background host.",
+                    "worker": stopped,
+                },
+                status_code=409,
+            )
+
+        def _exit_later() -> None:
+            delay = SERVICE_SHUTDOWN_DELAY_SEC
+            if delay > 0:
+                time.sleep(delay)
+            shutdown = getattr(app.state, "request_shutdown", None)
+            if callable(shutdown):
+                shutdown()
+
+        if SERVICE_SHUTDOWN_DELAY_SEC <= 0:
+            callback()
+        else:
+            threading.Thread(target=_exit_later, name="apply-ops-shutdown", daemon=True).start()
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": (
+                    "Background service is stopping. Scheduled runs stay off until "
+                    "you open Start-Dashboard again or sign in with sign-in start on."
+                ),
+                "worker": stopped,
+            }
+        )
+
     return app
 
 
-def run_dashboard() -> int:
+def run_dashboard(*, open_browser: bool = True, host_mode: str = "console") -> int:
     import uvicorn
 
     from linkedin_easy_apply.dashboard.bind import prepare_dashboard_port
+    from linkedin_easy_apply.runlog import event
 
     os.chdir(project_root())
     ready = prepare_dashboard_port(HOST, PORT)
@@ -908,15 +1011,48 @@ def run_dashboard() -> int:
     imported = import_text_logs(store)
     if imported:
         print("Imported " + str(imported) + " rows from daily text logs.")
-    app = create_app(store=store, enable_scheduler=True)
-    thread = threading.Thread(
-        target=lambda: (time.sleep(1.2), webbrowser.open(f"http://{HOST}:{PORT}")),
-        daemon=True,
-    )
-    thread.start()
+    app = create_app(store=store, enable_scheduler=True, host_mode=host_mode)
+    if host_mode == "background":
+        def _arm_logon() -> None:
+            try:
+                from linkedin_easy_apply.autostart import ensure_logon_task
+
+                ensured = ensure_logon_task(store, project_root())
+                event(
+                    "autostart ok="
+                    + str(bool(ensured.get("ok")))
+                    + " skipped="
+                    + str(bool(ensured.get("skipped")))
+                    + " error="
+                    + str(ensured.get("error") or "")
+                )
+            except Exception as exc:  # noqa: BLE001 - sign-in setup must not block the host
+                log.warning("autostart setup failed: %s", exc.__class__.__name__)
+
+        threading.Thread(target=_arm_logon, name="apply-ops-autostart", daemon=True).start()
+    if open_browser:
+        thread = threading.Thread(
+            target=lambda: (time.sleep(1.2), webbrowser.open(f"http://{HOST}:{PORT}")),
+            daemon=True,
+        )
+        thread.start()
     print(f"Dashboard: http://{HOST}:{PORT}")
+    config = uvicorn.Config(
+        app,
+        host=HOST,
+        port=PORT,
+        log_level="info",
+        log_config=None if host_mode == "background" else uvicorn.config.LOGGING_CONFIG,
+        access_log=host_mode != "background",
+    )
+    server = uvicorn.Server(config)
+
+    def _shutdown() -> None:
+        server.should_exit = True
+
+    app.state.request_shutdown = _shutdown
     try:
-        uvicorn.run(app, host=HOST, port=PORT, log_level="info")
+        server.run()
     except SystemExit as exc:
         code = exc.code
         if code in (0, None):
@@ -926,7 +1062,7 @@ def run_dashboard() -> int:
             + HOST
             + ":"
             + str(PORT)
-            + ". Close any other Easy Apply console and start again."
+            + ". Close any other Easy Apply service and start again."
         )
         return code if isinstance(code, int) else 3
     return 0

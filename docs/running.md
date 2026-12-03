@@ -8,9 +8,12 @@ machine speed.
 
 ## Scope
 
-In scope: `Start-Dashboard.cmd` as the daily launcher, one-click Start run (Ollama then
-worker), dashboard Login (same as `--login`), Firefox profile-lock detection, human
-delays, typing cadence, and daily/run application caps.
+In scope: `Start-Dashboard.vbs` / `Start-Dashboard.cmd` as the launcher. They start a
+windowless background host (`pythonw --service`) and open the browser. The host owns
+the schedule loop, so closing the browser or the launcher does not stop daily runs.
+Also in scope: one-click Start run (Ollama then worker), dashboard Login (same as
+`--login`), Windows sign-in autostart, Firefox profile-lock detection, human delays,
+typing cadence, and daily/run application caps.
 
 Out of scope: bypassing CAPTCHA, 2FA, or LinkedIn rate limits. `Start-Bot.cmd`,
 `Start-Ollama.cmd`, and `Login-LinkedIn.cmd` are optional fallbacks only.
@@ -19,7 +22,7 @@ Out of scope: bypassing CAPTCHA, 2FA, or LinkedIn rate limits. `Start-Bot.cmd`,
 
 | Input | Purpose |
 |---|---|
-| Double-click `Start-Dashboard.cmd` | The only required shortcut. Console at http://127.0.0.1:8787. **Start run** starts Ollama then the worker. **Login** opens the bot Firefox profile |
+| Double-click `Start-Dashboard.vbs` (or `.cmd`) | Starts the background host if it is not already listening, then opens http://127.0.0.1:8787. The launcher exits. No console stays open |
 | `LINKEDIN_PACE` | `human` (default) or `fast` |
 | `LINKEDIN_MAX_APPLICATIONS_PER_RUN` | Stop after this many successful applies in one run (default 12) |
 | `LINKEDIN_MAX_APPLICATIONS_PER_DAY` | Stop after this many successful applies in a **local** calendar day (default 25) |
@@ -40,7 +43,8 @@ Outputs: live console logs, `data/` audit files, `data/application_quota.json`, 
 
 ```mermaid
 flowchart TD
-  A[Double-click Start-Dashboard.cmd] --> B[Open 127.0.0.1:8787]
+  A[Double-click Start-Dashboard.vbs] --> H0[pythonw --service detached]
+  H0 --> B[Browser opens 127.0.0.1:8787]
   B --> C{Need LinkedIn session?}
   C -->|yes| D[Login]
   D --> E[Sign in and close Firefox]
@@ -69,7 +73,7 @@ flowchart TD
 
 ## Failure paths
 
-- Missing `.venv` prints install commands and waits for a key.
+- Missing `.venv` shows the install commands. The windowless launcher uses a dialog instead of waiting on a console.
 - A locked Firefox profile asks the operator to close those windows.
 - Geckodriver is taken from the local webdriver-manager cache for 30 days. If a
   previous worker was stopped while downloading the driver, the orphaned
@@ -163,15 +167,95 @@ inside a daytime band. Empty windows keep **manual Start run only**.
 ### Scope
 
 In scope: Settings **Schedule** chips + start/end, `schedule_windows` JSON,
-`RunScheduler` started by `run_dashboard`. The first check is immediate, then
+`RunScheduler` inside the background host. The first check is immediate, then
 every 20 seconds. Saving a window re-checks immediately. A crash while the
-window is open starts the worker again. A completed run does not. Header **Stop**
+window is open starts the worker again. A completed run does not, including
+after the host process restarts. Header **Stop** or **Quit background service**
 holds the window until you press **Start run** or the next window opens.
 
 Windows use the machine local timezone (`datetime.now().astimezone()`), not UTC.
 Monday=0. `00:00`–`23:59` is treated as all day. `start == end` disables that
 window. Overnight windows wrap midnight. A closed window stops the owned worker
 and local Ollama.
+
+The host must be running for a window to fire. Sign-in start (below) is what
+brings the host up after a reboot. A finished window key is stored in SQLite
+(`scheduler_started_for`, `scheduler_operator_hold`) so a restart does not
+apply twice for the same window, and a crashed run is started again.
+
+## Background host and sign-in start
+
+### Feature purpose
+
+Keep the schedule alive without a console window. The old launcher blocked on
+`python.exe` inside `Start-Dashboard.cmd`. Closing that window killed the
+scheduler, so a saved daily window never ran unless the operator left the
+console open. Sign-in start registers a per-user logon task so the same host
+comes back after reboot.
+
+### Scope
+
+In scope: `pythonw.exe -m linkedin_easy_apply --service` as the long-lived
+process, `Start-Dashboard.vbs` to launch it with window style hidden,
+`POST /api/service/autostart` and `POST /api/service/stop`, and the Task
+Scheduler task `LinkedIn Easy Apply`.
+
+Out of scope: running as SYSTEM, a Windows service account, or starting a run
+while the operator is signed out. Firefox needs the interactive desktop.
+
+### Inputs and outputs
+
+| Input | Output |
+|---|---|
+| `Start-Dashboard.vbs` or `.cmd` | Host process if port 8787 is not already this app, then the browser |
+| `--service` when the host is already up | Exit 0, no second process |
+| Settings **Start when I sign in** | Task Scheduler logon task, 30s delay, no execution time limit |
+| Settings **Quit background service** | Stop worker and Ollama, then the host exits. The open window stays held |
+| `LINKEDIN_DASHBOARD_FOREGROUND=1` | Old blocking console, for debugging only |
+
+Logs: `data/logs/YYYY-MM-DD.log`. The task XML is written to
+`data/autostart-task.xml` (gitignored). It contains the Windows user id and
+paths, not passwords.
+
+```mermaid
+flowchart TD
+  A[Sign in to Windows] --> B[Task LinkedIn Easy Apply after 30s]
+  B --> C[pythonw --service]
+  C --> D{Port 8787 already this app?}
+  D -->|yes| E[Exit 0]
+  D -->|no| F[Listen on 127.0.0.1:8787 and arm RunScheduler]
+  F --> G{Window open?}
+  G -->|yes and not finished or held| H[Start Ollama and worker]
+  G -->|no| I[Wait for the next window]
+  J[Close the browser] --> F
+  K[Quit background service] --> L[Stop worker and Ollama and exit]
+```
+
+### Failure paths
+
+- Missing `.venv\Scripts\pythonw.exe`: the launcher shows a dialog and does not
+  start a console.
+- Port 8787 belongs to another program: startup fails and a hidden launch shows
+  a dialog pointing at the daily log.
+- `schtasks` rejects the task: the host still runs until logoff. Settings shows
+  the error. The next host start retries unless sign-in start was turned off.
+- Quitting the host during an open window stores the operator hold. The next
+  start in that same window does not launch Firefox until **Start run** or the
+  next window.
+- OneDrive may still be hydrating the project at the instant of sign-in. The
+  task waits 30 seconds, then Task Scheduler can start it when available.
+
+### Security considerations
+
+The task runs as the signed-in user at least privilege (`InteractiveToken`).
+It does not store a Windows password and it does not run as SYSTEM. The host
+still binds to `127.0.0.1` only.
+
+### Performance considerations
+
+One detached process. The scheduler tick stays at 20 seconds. The launcher
+does not keep a console or a second Python process after the browser opens.
+Sign-in start does not open the browser.
 
 ## Logs
 

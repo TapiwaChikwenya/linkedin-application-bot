@@ -25,7 +25,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dashboard",
         action="store_true",
-        help="Open the local operator dashboard on 127.0.0.1:8787.",
+        help="Open the operator page. On Windows this starts the background host if needed, then exits.",
+    )
+    parser.add_argument(
+        "--service",
+        action="store_true",
+        help="Run the background host (schedule + operator page) with no console window.",
     )
     parser.add_argument(
         "--pending-questions",
@@ -194,15 +199,32 @@ def _run_question_commands(args: argparse.Namespace) -> int | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from linkedin_easy_apply.session import attach_headless_stdio
+
+    attach_headless_stdio()
     _enable_live_logs()
     args = build_parser().parse_args(argv)
     from linkedin_easy_apply.runlog import configure_logging
 
-    configure_logging(role="dashboard" if args.dashboard else "worker")
+    if args.service:
+        role = "service"
+    elif args.dashboard:
+        role = "dashboard"
+    else:
+        role = "worker"
+    configure_logging(role=role)
     question_status = _run_question_commands(args)
     if question_status is not None:
         return question_status
+    if args.service:
+        from linkedin_easy_apply.session import run_service
+
+        return run_service()
     if args.dashboard:
+        if sys.platform == "win32" and os.environ.get("LINKEDIN_DASHBOARD_FOREGROUND") != "1":
+            from linkedin_easy_apply.session import open_operator_console
+
+            return open_operator_console()
         from linkedin_easy_apply.dashboard.app import run_dashboard
 
         return run_dashboard()
