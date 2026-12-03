@@ -163,7 +163,17 @@ async function loadSettings() {
   renderResumes(settings.resumes || []);
   const history = document.getElementById("workHistory");
   const startDate = document.getElementById("startDate");
-  if (history) history.value = JSON.stringify(settings.work_history || [], null, 2);
+  const historyStatus = document.getElementById("historyStatus");
+  if (history) {
+    if (settings.work_history_warning) {
+      history.value = settings.work_history_raw || history.value || "";
+    } else {
+      history.value = JSON.stringify(settings.work_history || [], null, 2);
+    }
+  }
+  if (historyStatus && settings.work_history_warning) {
+    historyStatus.textContent = settings.work_history_warning;
+  }
   if (startDate) startDate.value = settings.earliest_start_date || "";
   const models = await fetch("/api/models").then(async r => {
     const payload = await r.json().catch(() => ({}));

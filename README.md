@@ -165,6 +165,10 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
   eliminate maintenance.
 - Employer-specific free-text questions still need facts in the resume, `config.py`, or
   `LINKEDIN_APPLICANT_SUMMARY`. The local model will not invent essays.
+- A saved work history that is not a list of roles is shown back on **Settings**
+  with a warning. The bot leaves those fields blank instead of inventing dates.
+  `python linkedin.py` still does not apply the Settings overlay (caps, schedule,
+  resume, work history). The `linkedin-easy-apply` command does. Caps are not raised.
 - Applications submitted through LinkedIn cannot generally be edited or withdrawn through Easy Apply.
 - Rapid or high-volume submissions may trigger platform limits.
 

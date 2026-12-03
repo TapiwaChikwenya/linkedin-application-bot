@@ -1,12 +1,21 @@
 """Per-role month/year assignment. Dates are never invented."""
 
+from pathlib import Path
+
 import pytest
 
-from linkedin_easy_apply.operator_settings import parse_work_history
+from linkedin_easy_apply.operator_settings import (
+    SETTING_WORK_HISTORY,
+    inspect_work_history,
+    parse_work_history,
+    public_operator_settings,
+    resolved_work_history,
+)
 from linkedin_easy_apply.page_snapshot import (
     grounded_control_value,
     stamp_work_history,
 )
+from linkedin_easy_apply.store import Store
 
 MONTHS = [
     "Month",
@@ -138,3 +147,35 @@ def test_single_start_pair_still_uses_config_month(monkeypatch):
 def test_parse_work_history_rejects_a_bad_month():
     with pytest.raises(ValueError):
         parse_work_history([{"company": "X", "start_month": "Smarch", "start_year": "2019"}])
+
+
+def test_corrupt_work_history_stays_visible_and_is_not_applied(tmp_path: Path):
+    store = Store(str(tmp_path / "easy_apply.sqlite3"))
+    store.set_setting(SETTING_WORK_HISTORY, '{"company":"Acme"}')
+    entries, warning, raw = inspect_work_history(store)
+    assert entries == []
+    assert resolved_work_history(store) == []
+    assert "could not be read" in warning
+    assert "Acme" in raw
+    payload = public_operator_settings(store)
+    assert payload["work_history"] == []
+    assert payload["work_history_warning"] == warning
+    assert payload["work_history_raw"] == raw
+    store.close()
+
+
+def test_invalid_work_history_json_warns_without_raising(tmp_path: Path):
+    store = Store(str(tmp_path / "easy_apply.sqlite3"))
+    store.set_setting(SETTING_WORK_HISTORY, "{not json")
+    entries, warning, raw = inspect_work_history(store)
+    assert entries == []
+    assert "JSON list" in warning
+    assert raw == "{not json"
+    store.close()
+
+
+def test_settings_page_keeps_a_corrupt_work_history_on_screen():
+    template = Path(__file__).resolve().parents[1] / "src/linkedin_easy_apply/dashboard/templates/models.html"
+    text = template.read_text(encoding="utf-8")
+    assert "work_history_warning" in text
+    assert "work_history_raw" in text
