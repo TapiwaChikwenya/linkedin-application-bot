@@ -241,26 +241,49 @@ def normalize_start_date(value: str) -> str:
     return text[:20]
 
 
-def resolved_work_history(
+def inspect_work_history(
     store: Store | None = None,
     config_module: Any | None = None,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], str, str]:
+    """Return ``(entries, warning, raw)``.
+
+    A saved value that is not a list of roles does not become an empty
+    history the bot can ignore in silence. Entries stay empty so dates are
+    not invented, and ``warning`` tells the settings page to show the raw
+    text back. ``raw`` is empty when the saved value parsed.
+    """
     raw = str(load_operator_settings(store).get(SETTING_WORK_HISTORY) or "").strip()
     if raw:
         try:
-            return parse_work_history(raw)
-        except ValueError:
-            return []
+            return parse_work_history(raw), "", ""
+        except (TypeError, ValueError) as exc:
+            return [], (
+                "Saved work history could not be read ("
+                + str(exc)
+                + "). The bot will not fill roles until this is replaced."
+            ), raw[:4000]
     import config as default_config
 
     cfg = config_module or default_config
     configured = getattr(cfg, "work_history", None)
     if not configured:
-        return []
+        return [], "", ""
     try:
-        return parse_work_history(configured)
-    except ValueError:
-        return []
+        return parse_work_history(configured), "", ""
+    except (TypeError, ValueError) as exc:
+        return [], (
+            "Configured work history could not be read ("
+            + str(exc)
+            + "). The bot will not fill roles until this is replaced."
+        ), ""
+
+
+def resolved_work_history(
+    store: Store | None = None,
+    config_module: Any | None = None,
+) -> list[dict[str, Any]]:
+    entries, _warning, _raw = inspect_work_history(store, config_module)
+    return entries
 
 
 def resolved_earliest_start_date(
@@ -494,15 +517,23 @@ def public_operator_settings(
     caps = resolve_application_caps(store=store, config_module=config_module)
     schedule = schedule_status(store=store)
     resume = resolved_resume_path(store=store, config_module=config_module)
-    return {
+    history, history_warning, history_raw = inspect_work_history(
+        store=store, config_module=config_module
+    )
+    payload: dict[str, Any] = {
         "ollama_model": resolved_ollama_model(store=store, config_module=config_module),
         "resume_path": resume,
         "resume_name": Path(resume).name if resume else "",
         "applicant_summary": resolved_applicant_summary(store=store),
         "quota": caps,
         "schedule": schedule,
-        "work_history": resolved_work_history(store=store, config_module=config_module),
+        "work_history": history,
         "earliest_start_date": resolved_earliest_start_date(
             store=store, config_module=config_module
         ),
     }
+    if history_warning:
+        payload["work_history_warning"] = history_warning
+        if history_raw:
+            payload["work_history_raw"] = history_raw
+    return payload
