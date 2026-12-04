@@ -303,6 +303,44 @@ def test_stale_dialog_is_retried_and_missing_modal_is_explicit(monkeypatch):
     assert "modal closed before the application was submitted" in closed
 
 
+def test_submit_without_confirmation_is_not_an_apply(monkeypatch):
+    import linkedin as linkedin_module
+
+    monkeypatch.setattr(linkedin_module, "sleep_human", lambda *_args, **_kwargs: 0)
+    state = {"clicked": False}
+    dialog = _Dialog("Easy Apply")
+    commits = []
+
+    def finder():
+        return None if state["clicked"] else dialog
+
+    bot = _bot(finder, [], lambda _dialog: "")
+    bot.driver = _Driver()
+    bot.wait = type("Wait", (), {"until": staticmethod(lambda condition: condition(bot.driver))})()
+    bot.findApplicationAction = lambda _dialog, wanted: "submit" if "submit" in wanted else None
+    bot.clickApplicationAction = lambda _action: state.__setitem__("clicked", True)
+    bot.commit_answer_memory = lambda: commits.append("commit")
+
+    result, applied = bot.applyProcess("https://www.linkedin.com/jobs/view/1", "1")
+    assert applied is False
+    assert commits == []
+    assert "modal closed before the application was submitted" in result
+    assert "Just Applied" not in result
+
+    state["clicked"] = False
+
+    class _Confirmed(_Driver):
+        def find_elements(self, *_args, **_kwargs):
+            return ["Application submitted"]
+
+    bot.driver = _Confirmed()
+    bot.wait = type("Wait", (), {"until": staticmethod(lambda condition: condition(bot.driver))})()
+    confirmed, applied = bot.applyProcess("https://www.linkedin.com/jobs/view/1", "1")
+    assert applied is True
+    assert commits == ["commit"]
+    assert "Just Applied" in confirmed
+
+
 def test_request_failure_is_not_declined_and_does_not_click_next(monkeypatch):
     import linkedin as linkedin_module
     from linkedin_easy_apply.llm import AnswerRequestError

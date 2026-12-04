@@ -62,6 +62,19 @@ Then click **Start run**. Close the dashboard window to stop the console (the wo
 
 The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
 
+Submit counts only when LinkedIn shows confirmation text (`Application submitted` or `application was sent`). A dialog that closes without that text is a failure: it does not write an applied row and it does not spend quota.
+
+## What it does
+
+| Surface | Behavior |
+|---|---|
+| Dashboard | `Start-Dashboard.cmd` → http://127.0.0.1:8787. Start run, Stop, Login, Stop Ollama, Questions, Settings, Live, Applications, Diagnostics |
+| Answers | Approved SQLite rows, then `config.py` bootstrap maps, then a local Ollama model for leftover short fields |
+| Caps | Defaults are 12 per run and 25 per local calendar day. The worker does not raise those defaults |
+| Safety | No CAPTCHA bypass, no MFA bypass, no stealth. One instance at a time. Complete security prompts by hand |
+| Legacy entry | `python linkedin.py` still runs the browser workflow. Dashboard Settings are applied by `linkedin-easy-apply`, not by that legacy command |
+| Records | `data/` holds the daily audit log plus failure screenshots and HTML. That directory is gitignored |
+
 The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM.
 
 The package command still works after the virtual environment is activated:
