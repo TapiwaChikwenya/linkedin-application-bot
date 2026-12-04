@@ -1542,6 +1542,20 @@ class Linkedin:
         self.observe(reason, jobID, "warning")
         return self.applicationFailure(None, offerPage, jobID, reason), False
 
+    def _application_submitted(self, driver) -> bool:
+        """Confirmation copy is the only success signal. A closed dialog is not."""
+        if driver is None:
+            return False
+        try:
+            return bool(
+                driver.find_elements(
+                    By.XPATH,
+                    "//*[contains(., 'Application submitted') or contains(., 'application was sent')]",
+                )
+            )
+        except WebDriverException:
+            return False
+
     def applyProcess(self, offerPage, jobID):
         """Advance a standard Easy Apply dialog and report fields needing user input."""
         self.last_failure_artifacts = ("", "")
@@ -1617,8 +1631,12 @@ class Linkedin:
                         if checked:
                             self.driver.execute_script("arguments[0].click();", checked[0])
                     self.clickApplicationAction(action)
-                    self.wait.until(lambda d: not self.findApplicationContainer()
-                                    or d.find_elements(By.XPATH, "//*[contains(., 'Application submitted') or contains(., 'application was sent')]"))
+                    try:
+                        confirmed = self.wait.until(lambda d: self._application_submitted(d))
+                    except TimeoutException:
+                        confirmed = False
+                    if not confirmed:
+                        return self._modal_closed_result(offerPage, jobID)
                     self.commit_answer_memory()
                     return "* 🥳 Just Applied to this job: " + offerPage, True
 
