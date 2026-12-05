@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from datetime import tzinfo
 from typing import Any
 
 APPLIED = frozenset({"applied"})
@@ -102,6 +103,31 @@ MARKET_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 def local_today(now: datetime | None = None) -> str:
     stamp = now or datetime.now(timezone.utc).astimezone()
     return stamp.date().isoformat()
+
+
+def metrics_window_bounds(
+    moment: datetime,
+    *,
+    tz: tzinfo | None = None,
+) -> tuple[str, str]:
+    """UTC instants for local midnight today and seven local midnights ago.
+
+    ``jobs.seen_at`` is written as ``YYYY-MM-DDTHH:MM:SS+00:00``. A bound at
+    UTC midnight drops the previous local evening once UTC has rolled, so the
+    chart disagreed with the local-day application cap. Both strings use the
+    ``+00:00`` form so SQLite's text comparison stays chronological for those
+    rows. Rows stored with a different offset still sort as text; live writes
+    do not use another offset.
+    """
+    aware = moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
+    zone = tz if tz is not None else aware.astimezone().tzinfo
+    local = aware.astimezone(zone)
+    today = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    week = today - timedelta(days=7)
+    return (
+        today.astimezone(timezone.utc).isoformat(timespec="seconds"),
+        week.astimezone(timezone.utc).isoformat(timespec="seconds"),
+    )
 
 
 def _blob(*parts: Any) -> str:

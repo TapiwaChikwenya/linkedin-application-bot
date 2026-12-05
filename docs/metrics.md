@@ -135,6 +135,12 @@ flowchart LR
 - Legacy SQLite without the new columns: `Store.initialize` ALTERs them in, then
   backfills up to 2000 recent rows with title or company.
 - Empty window: zeroed `totals` and empty arrays.
+- "Today" is the operator's local calendar day, the same day the 25-application
+  cap uses. The SQL bounds are that local midnight converted to UTC
+  (`+00:00`), because `seen_at` is stored in that form. A UTC midnight bound
+  counted the previous local evening as today after 00:00 UTC.
+- LinkedIn's own Easy Apply limit resets at the end of the UTC day. This
+  chart does not move the bot's cap onto that clock.
 - Dashboard `GET /api/metrics` 500: Live and Applications show empty histograms
   and keep the rest of the page. Do not add a second metrics URL.
 

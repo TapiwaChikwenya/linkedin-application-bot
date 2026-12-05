@@ -1114,20 +1114,20 @@ class Store:
             updated += len(pending)
         return updated
 
-    def job_metrics(self, now: datetime | None = None) -> dict[str, Any]:
-        """Aggregate operator metrics for today and the last 7 days via SQL GROUP BY."""
+    def job_metrics(self, now: datetime | None = None, tz: Any | None = None) -> dict[str, Any]:
+        """Aggregate operator metrics for the local day and the last 7 local days."""
         from linkedin_easy_apply.job_metrics import (
             OUTCOMES,
             empty_metrics_window,
             taxonomy_catalog,
         )
+        from linkedin_easy_apply.metrics import metrics_window_bounds
 
         moment = now or datetime.now(timezone.utc)
-        until = moment.isoformat(timespec="seconds")
-        today_start = moment.replace(hour=0, minute=0, second=0, microsecond=0).isoformat(
-            timespec="seconds"
-        )
-        week_start = (moment - timedelta(days=7)).isoformat(timespec="seconds")
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        until = moment.astimezone(timezone.utc).isoformat(timespec="seconds")
+        today_start, week_start = metrics_window_bounds(moment, tz=tz)
 
         def window_payload(since: str) -> dict[str, Any]:
             payload = empty_metrics_window(since, until)
