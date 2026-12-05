@@ -243,6 +243,30 @@ def test_jobs_schema_backfill_from_title_company(tmp_path):
     store.close()
 
 
+def test_metrics_today_follows_the_local_calendar_not_utc_midnight(tmp_path):
+    """02:00 UTC is still the previous evening in New York, so it is not 'today'."""
+    from zoneinfo import ZoneInfo
+
+    store = Store(str(tmp_path / "local-day.sqlite"))
+    now = datetime(2026, 9, 18, 15, 0, tzinfo=timezone.utc)
+    store.upsert_job("early", title="Data Engineer", company="Acme", status="applied")
+    store.upsert_job("late", title="Data Engineer", company="Acme", status="applied")
+    with store.connection(write=True) as conn:
+        conn.execute(
+            "UPDATE jobs SET seen_at = ? WHERE job_id = ?",
+            ("2026-09-18T02:00:00+00:00", "early"),
+        )
+        conn.execute(
+            "UPDATE jobs SET seen_at = ? WHERE job_id = ?",
+            ("2026-09-18T15:00:00+00:00", "late"),
+        )
+    payload = store.job_metrics(now=now, tz=ZoneInfo("America/New_York"))
+    assert payload["today"]["totals"]["applied"] == 1
+    assert payload["today"]["since"].endswith("+00:00")
+    assert payload["today"]["since"].startswith("2026-09-18T04:00:00")
+    store.close()
+
+
 def test_job_metrics_sql_windows(tmp_path):
     store = Store(str(tmp_path / "metrics.sqlite"))
     now = datetime(2026, 9, 18, 15, 0, tzinfo=timezone.utc)
