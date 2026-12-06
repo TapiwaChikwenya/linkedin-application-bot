@@ -16,7 +16,8 @@ In scope:
 - optional Llama classify only when Ollama is ready **and** the job page is
   already open
 - backfill of recent SQLite rows that already have title/company
-- `GET /api/metrics` aggregations for today and the last 7 days
+- `GET /api/metrics` aggregations for today and the last 7 calendar dates
+- `needs_review` is a skip (the operator has not submitted), in both the SQL outcome and the derived fallback
 
 Out of scope: opening extra job pages to classify, restyling the dashboard,
 LinkedIn's official industry API.
