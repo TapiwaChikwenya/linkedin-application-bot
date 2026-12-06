@@ -436,111 +436,128 @@ class Linkedin:
 
         urlData = utils.getUrlDataFile()
 
-        for url in urlData:
-            self._semantic_page_signature_seen = None
-            if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
-                prYellow("Reached the application cap. Stopping to protect the account.")
-                return
-            self.driver.get(url)
-            sleep_human(self.pace(), "search_page")
-            self._wait_for_search_results()
-            if self._search_is_blocked():
-                return
-
-            totalJobs = self._search_page_summary()
-            try:
-                totalPages = utils.jobsToPages(totalJobs)
-            except (TimeoutException, ValueError):
-                totalPages = 1
-
-            urlWords =  utils.urlToKeywords(url)
-            lineToWrite = "\n Category: " + urlWords[0] + ", Location: " +urlWords[1] + ", Applying " +str(totalJobs)+ " jobs."
-            self.displayWriteResults(lineToWrite)
-            if self.store and self.run_id:
-                self.store.add_event(
-                    self.run_id,
-                    "info",
-                    None,
-                    lineToWrite.strip(),
-                    payload_json=json.dumps(
-                        {
-                            "kind": "search",
-                            "keyword": urlWords[0],
-                            "location": urlWords[1],
-                        }
-                    ),
-                )
-
-            for page in range(totalPages):
+        rescanned_without_cursor = False
+        while True:
+            for url in urlData:
+                self._semantic_page_signature_seen = None
                 if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
                     prYellow("Reached the application cap. Stopping to protect the account.")
                     return
-                currentPageJobs = constants.jobsPerPage * page
-                pageUrl = url.rstrip() + "&start=" + str(currentPageJobs)
-                self.driver.get(pageUrl)
+                self.driver.get(url)
                 sleep_human(self.pace(), "search_page")
                 self._wait_for_search_results()
                 if self._search_is_blocked():
                     return
 
-                offersPerPage = self.driver.find_elements(By.XPATH,'//li[@data-occludable-job-id]')
-                semantic_payloads: list[dict] = []
-                if not offersPerPage:
-                    semantic_payloads = self._semantic_card_payloads()
-                    signature = self._semantic_page_signature(semantic_payloads)
-                    previous = getattr(self, "_semantic_page_signature_seen", None)
-                    if signature and signature == previous:
-                        prYellow(
-                            "Search pagination repeated the same semantic cards. "
-                            "Stopping this category."
-                        )
-                        break
-                    if signature:
-                        self._semantic_page_signature_seen = signature
+                totalJobs = self._search_page_summary()
+                try:
+                    totalPages = utils.jobsToPages(totalJobs)
+                except (TimeoutException, ValueError):
+                    totalPages = 1
 
-                cards_to_open = []
-                skipped_cards = 0
-                if not offersPerPage and not semantic_payloads:
-                    self._log_empty_search_page()
-                for offer in offersPerPage:
-                    if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
-                        prYellow("Reached the application cap. Stopping to protect the account.")
-                        return
-                    card, skip = self.inspect_search_card(offer)
-                    sleep_human(self.pace(), "list_scan")
-                    if self._before_resume_cursor(card.job_id):
-                        continue
-                    if self._collect_card(card, skip, cards_to_open) == "skip":
-                        skipped_cards += 1
-                for index, payload in enumerate(semantic_payloads):
-                    if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
-                        prYellow("Reached the application cap. Stopping to protect the account.")
-                        return
-                    card, skip = self.prepare_semantic_card(index, payload)
-                    sleep_human(self.pace(), "list_scan")
-                    if self._before_resume_cursor(card.job_id):
-                        continue
-                    if self._collect_card(card, skip, cards_to_open) == "skip":
-                        skipped_cards += 1
-
-                listed = len(offersPerPage) or len(semantic_payloads)
-                self.log_page_matches(page, listed, len(cards_to_open), skipped_cards)
-                if not cards_to_open:
-                    continue
-
-                for card in cards_to_open:
-                    if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
-                        prYellow("Reached the application cap. Stopping to protect the account.")
-                        return
-                    countJobs, countApplied = self._apply_one_job(
-                        card, countJobs, countApplied, remember_resume=True
+                urlWords =  utils.urlToKeywords(url)
+                lineToWrite = "\n Category: " + urlWords[0] + ", Location: " +urlWords[1] + ", Applying " +str(totalJobs)+ " jobs."
+                self.displayWriteResults(lineToWrite)
+                if self.store and self.run_id:
+                    self.store.add_event(
+                        self.run_id,
+                        "info",
+                        None,
+                        lineToWrite.strip(),
+                        payload_json=json.dumps(
+                            {
+                                "kind": "search",
+                                "keyword": urlWords[0],
+                                "location": urlWords[1],
+                            }
+                        ),
                     )
 
-            prYellow("Category: " + urlWords[0] + "," +urlWords[1]+ " applied: " + str(countApplied) +
-                  " jobs out of " + str(countJobs) + ".")
+                for page in range(totalPages):
+                    if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
+                        prYellow("Reached the application cap. Stopping to protect the account.")
+                        return
+                    currentPageJobs = constants.jobsPerPage * page
+                    pageUrl = url.rstrip() + "&start=" + str(currentPageJobs)
+                    self.driver.get(pageUrl)
+                    sleep_human(self.pace(), "search_page")
+                    self._wait_for_search_results()
+                    if self._search_is_blocked():
+                        return
+
+                    offersPerPage = self.driver.find_elements(By.XPATH,'//li[@data-occludable-job-id]')
+                    semantic_payloads: list[dict] = []
+                    if not offersPerPage:
+                        semantic_payloads = self._semantic_card_payloads()
+                        signature = self._semantic_page_signature(semantic_payloads)
+                        previous = getattr(self, "_semantic_page_signature_seen", None)
+                        if signature and signature == previous:
+                            prYellow(
+                                "Search pagination repeated the same semantic cards. "
+                                "Stopping this category."
+                            )
+                            break
+                        if signature:
+                            self._semantic_page_signature_seen = signature
+
+                    cards_to_open = []
+                    skipped_cards = 0
+                    if not offersPerPage and not semantic_payloads:
+                        self._log_empty_search_page()
+                    for offer in offersPerPage:
+                        if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
+                            prYellow("Reached the application cap. Stopping to protect the account.")
+                            return
+                        card, skip = self.inspect_search_card(offer)
+                        sleep_human(self.pace(), "list_scan")
+                        if self._before_resume_cursor(card.job_id):
+                            continue
+                        if self._collect_card(card, skip, cards_to_open) == "skip":
+                            skipped_cards += 1
+                    for index, payload in enumerate(semantic_payloads):
+                        if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
+                            prYellow("Reached the application cap. Stopping to protect the account.")
+                            return
+                        card, skip = self.prepare_semantic_card(index, payload)
+                        sleep_human(self.pace(), "list_scan")
+                        if self._before_resume_cursor(card.job_id):
+                            continue
+                        if self._collect_card(card, skip, cards_to_open) == "skip":
+                            skipped_cards += 1
+
+                    listed = len(offersPerPage) or len(semantic_payloads)
+                    self.log_page_matches(page, listed, len(cards_to_open), skipped_cards)
+                    if not cards_to_open:
+                        continue
+
+                    for card in cards_to_open:
+                        if remaining_applications(countApplied, run_cap, day_cap, store=self.store) <= 0:
+                            prYellow("Reached the application cap. Stopping to protect the account.")
+                            return
+                        countJobs, countApplied = self._apply_one_job(
+                            card, countJobs, countApplied, remember_resume=True
+                        )
+
+                prYellow("Category: " + urlWords[0] + "," +urlWords[1]+ " applied: " + str(countApplied) +
+                      " jobs out of " + str(countJobs) + ".")
         
-        if getattr(self, "_resume_after_job_id", "") and not getattr(self, "_resume_reached", True):
-            self.observe("Resume job was not in this search: " + self._resume_after_job_id)
+            from linkedin_easy_apply.resume_cursor import should_rescan_without_cursor
+
+            if should_rescan_without_cursor(
+                cursor=str(getattr(self, "_resume_after_job_id", "") or ""),
+                reached=bool(getattr(self, "_resume_reached", True)),
+                rescanned=rescanned_without_cursor,
+            ):
+                self.observe(
+                    "Resume job was not in this search. Scanning once without that cursor: "
+                    + str(self._resume_after_job_id)
+                )
+                self._resume_reached = True
+                self._resume_after_job_id = ""
+                rescanned_without_cursor = True
+                continue
+            break
+
         utils.donate(self)
 
     def getJobProperties(self, count):

@@ -16,6 +16,7 @@ def test_classifies_sector_and_market():
     assert classify_location("") == "unknown"
     assert classify_location("  United States ") == "United States"
     assert outcome_bucket("skipped_filter") == "skipped"
+    assert outcome_bucket("needs_review") == "skipped"
     assert outcome_bucket("applied") == "applied"
 
 
@@ -57,3 +58,28 @@ def test_build_metrics_today_and_histograms():
     assert "tech" in markets or "staffing" in markets
     locations = {item["label"]: item for item in payload["locations"]}
     assert locations["United States"]["total"] == 2
+
+
+def test_last_seven_days_drops_older_rows_and_counts_needs_review():
+    jobs = [
+        {
+            "title": "Data Engineer",
+            "company": "Northwind",
+            "location": "Dallas",
+            "status": "needs_review",
+            "seen_at": "2026-09-18T03:00:00",
+        },
+        {
+            "title": "Old role",
+            "company": "Archive",
+            "location": "Dallas",
+            "status": "failed",
+            "seen_at": "2026-09-10T03:00:00",
+        },
+    ]
+    payload = build_metrics(jobs, today="2026-09-18")
+    assert payload["today"]["totals"]["skipped"] == 1
+    assert payload["last_7_days"]["since"] == "2026-09-12"
+    assert payload["last_7_days"]["totals"]["skipped"] == 1
+    assert payload["last_7_days"]["totals"]["failed"] == 0
+    assert payload["last_7_days"]["totals"]["total"] == 1

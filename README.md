@@ -48,7 +48,7 @@ From the console:
 - **Stop Ollama** stops the `ollama serve` process this dashboard started.
 - **Questions** reviews captured and generated prompts. Email is a text/email input (never a select of `[email]`); refresh the page so live SQLite backfill can rewrite old rows. **Generate seed questions** inserts pending-only rows (never auto-approved).
 - **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, and optional local-timezone run windows.
-- Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). See [docs/metrics.md](docs/metrics.md).
+- Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). `needs_review` counts as skipped. The derived "last 7 days" window is seven calendar dates, not the whole history. If a crashed run's resume job is no longer in the search, the worker scans those categories once more without that cursor, still under the same caps. See [docs/metrics.md](docs/metrics.md).
 
 You do **not** need `Start-Bot.cmd`, `Start-Ollama.cmd`, or `Login-LinkedIn.cmd` once the dashboard is open. Those files remain as optional fallbacks (headless worker, a manual `ollama pull`, or login from Explorer).
 

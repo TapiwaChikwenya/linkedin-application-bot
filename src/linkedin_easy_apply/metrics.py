@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 APPLIED = frozenset({"applied"})
-SKIPPED = frozenset({"skipped_filter", "skipped_fit", "already_applied", "page_timeout"})
+SKIPPED = frozenset(
+    {"skipped_filter", "skipped_fit", "needs_review", "already_applied", "page_timeout"}
+)
 FAILED = frozenset({"failed"})
 
 SECTOR_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -146,6 +148,25 @@ def _is_today(row: dict[str, Any], today: str) -> bool:
     return seen.startswith(today) or applied.startswith(today)
 
 
+def _dates_ending(today: str, days: int) -> set[str]:
+    try:
+        end = date.fromisoformat(str(today)[:10])
+    except ValueError:
+        return set()
+    span = max(1, int(days))
+    return {(end - timedelta(days=offset)).isoformat() for offset in range(span)}
+
+
+def _row_on_dates(row: dict[str, Any], dates: set[str]) -> bool:
+    if not dates:
+        return False
+    for key in ("seen_at", "applied_at"):
+        stamp = str(row.get(key) or "")[:10]
+        if stamp in dates:
+            return True
+    return False
+
+
 def _tally(
     rows: list[dict[str, Any]],
     key_fn,
@@ -224,8 +245,11 @@ def build_metrics(
     rows = [row for row in (jobs or []) if isinstance(row, dict)]
     day = today or local_today()
     today_rows = [row for row in rows if _is_today(row, day)]
+    week_dates = _dates_ending(day, 7)
+    week_rows = [row for row in rows if _row_on_dates(row, week_dates)]
+    week_since = min(week_dates) if week_dates else day
     today_window = _metrics_window(today_rows, since=day, until=day)
-    week_window = _metrics_window(rows, since=day, until=day)
+    week_window = _metrics_window(week_rows, since=week_since, until=day)
     today_counts = today_window["totals"]
     return {
         "source": source,
