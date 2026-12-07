@@ -10,6 +10,7 @@ from linkedin_easy_apply.llm import (
     usable_answer,
 )
 from linkedin_easy_apply.page_snapshot import match_option, unanswered_fields
+from linkedin_easy_apply.question_capture import find_exact_question
 
 
 def test_parse_json_object_extracts_embedded_object():
@@ -39,6 +40,33 @@ def test_unanswered_fields_skips_filled_and_files():
 def test_match_option_yes_no():
     assert match_option("Yes", ["Select", "Yes", "No"]) == "Yes"
     assert match_option("no", ["Yes", "No, I do not"]) == "No, I do not"
+
+
+def test_find_exact_question_does_not_fill_a_shorter_label():
+    fields = [
+        {"question": "Years", "kind": "text"},
+        {"question": "Years of Python experience", "kind": "text"},
+    ]
+    target, index = find_exact_question(fields, "Years of Python experience")
+    assert index == 1
+    assert target is not None
+    assert target["question"] == "Years of Python experience"
+    city, city_index = find_exact_question(
+        [{"question": "City"}, {"question": "City of birth"}],
+        "City of birth",
+    )
+    assert city_index == 1
+    assert city is not None
+    missing, missing_index = find_exact_question(fields, "Years of Java experience")
+    assert missing is None
+    assert missing_index is None
+
+
+def test_match_option_does_not_select_a_longer_prefix():
+    assert match_option("1", ["10+", "2"]) == ""
+    assert match_option("1", ["10+", "1"]) == "1"
+    assert match_option("no", ["None of the above", "No"]) == "No"
+    assert match_option("no", ["None of the above"]) == ""
 
 
 def test_llm_mode_and_status_when_disabled(monkeypatch):

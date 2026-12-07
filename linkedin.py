@@ -2123,14 +2123,13 @@ class Linkedin:
             if kind == "radio":
                 from linkedin_easy_apply.page_snapshot import RADIO_CHOICE_JS
 
-                chosen = match_option(raw, list(field.get("options") or [])) or raw
                 options = self.driver.execute_script(
                     "const el = arguments[0];"
                     "const group = el.closest('fieldset,[role=radiogroup],[role=group]') || el;"
                     "return Array.from(group.querySelectorAll('[role=radio], input[type=radio]'));",
                     element,
                 ) or []
-                target = chosen.lower()
+                pairs: list[tuple[object, str]] = []
                 for option in options:
                     visible = ""
                     try:
@@ -2144,14 +2143,14 @@ class Linkedin:
                         option.text,
                         short_aria,
                         option.get_attribute("value"),
-                    ])).lower()
-                    visible_l = visible.lower()
-                    if (
-                        target == label
-                        or target == visible_l
-                        or label.startswith(target)
-                        or (visible_l and target.startswith(visible_l) and len(visible_l) > 1)
-                    ):
+                    ]))
+                    if label.strip():
+                        pairs.append((option, label))
+                chosen = match_option(raw, [label for _, label in pairs])
+                if not chosen:
+                    return False
+                for option, label in pairs:
+                    if label == chosen:
                         sleep_human(self.pace(), "field")
                         self.driver.execute_script("arguments[0].click();", option)
                         return True
@@ -2357,13 +2356,9 @@ class Linkedin:
             question = item.get("question") or ""
             target = None
             target_index = None
-            needle = " ".join(question.lower().split())
-            for index, field in enumerate(askable):
-                hay = " ".join(str(field.get("question") or "").lower().split())
-                if hay and (needle == hay or needle in hay or hay in needle):
-                    target = field
-                    target_index = index
-                    break
+            from linkedin_easy_apply.question_capture import find_exact_question
+
+            target, target_index = find_exact_question(askable, question)
             if target:
                 target["_llm_value"] = item.get("value") or ""
             if target and self.fill_control(target, item.get("value") or ""):

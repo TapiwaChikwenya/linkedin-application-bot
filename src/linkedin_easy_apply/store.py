@@ -684,6 +684,18 @@ class Store:
         existing = self._conn.execute(
             "SELECT * FROM jobs WHERE job_id = ?", (job_id,)
         ).fetchone()
+        # A later search skip records already_applied. That must not replace
+        # a real apply: the daily cap counts rows whose status is still
+        # applied, and the dashboard would move the job into skipped.
+        if (
+            existing is not None
+            and str(existing["status"] or "") == "applied"
+            and status != "applied"
+        ):
+            status = "applied"
+            outcome = ""
+            if str(existing["reason"] or "").strip():
+                reason = str(existing["reason"])
         now = utc_now()
         # Keep the first applied_at. A later import must not move yesterday's
         # apply onto today and burn the daily cap.

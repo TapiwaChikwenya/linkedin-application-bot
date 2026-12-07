@@ -3,6 +3,7 @@ from linkedin_easy_apply.store import (
     extract_job_id,
     normalize_question_key,
     status_from_result,
+    utc_now,
 )
 
 
@@ -64,6 +65,32 @@ def test_store_round_trip(tmp_path):
     assert store.count_jobs(run_id, "applied") == 1
     store.finish_run(run_id, "completed")
     assert store.current_run()["status"] == "completed"
+    store.close()
+
+
+def test_later_skip_does_not_erase_an_apply(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.upsert_job(
+        "4466303632",
+        title="Data Engineer",
+        company="Acme",
+        status="applied",
+        reason="applied",
+        outcome="applied",
+        applied_at=utc_now(),
+    )
+    store.upsert_job(
+        "4466303632",
+        status="already_applied",
+        reason="Skipped before open: already applied",
+        outcome="skipped",
+    )
+    stored = store.get_job("4466303632")
+    assert stored is not None
+    assert stored["status"] == "applied"
+    assert stored["outcome"] == "applied"
+    assert stored["reason"] == "applied"
+    assert store.count_applied_on_local_day() == 1
     store.close()
 
 

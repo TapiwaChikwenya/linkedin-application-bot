@@ -44,6 +44,23 @@ def _redact(text: object) -> str:
     return _PHONE_RE.sub("[REDACTED_PHONE]", cleaned)
 
 
+def find_exact_question(
+    fields: list[dict[str, Any]], question: str
+) -> tuple[dict[str, Any] | None, int | None]:
+    """Return the field whose label is the same question, not a shorter one.
+
+    ``Years`` must not receive an answer written for ``Years of Python experience``.
+    """
+    needle = normalize_question(question)
+    if not needle:
+        return None, None
+    for index, field in enumerate(fields):
+        hay = normalize_question(str(field.get("question") or ""))
+        if hay and hay == needle:
+            return field, index
+    return None, None
+
+
 def normalize_question(raw: str) -> str:
     """Stable identity for a screening prompt: casefold, dash-fold, collapse space."""
     text = str(raw or "")

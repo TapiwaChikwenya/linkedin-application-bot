@@ -1,4 +1,4 @@
-import math,constants,config,re,sys,time
+import math,constants,config,os,re,sys,time
 from typing import List
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -145,28 +145,33 @@ def urlToKeywords(url: str) -> List[str]:
     return [keyword, location]
 
 def writeResults(text: str):
-    timeStr = time.strftime("%Y%m%d")
-    fileName = "Applied Jobs DATA - " +timeStr + ".txt"
-    try:
-        with open("data/" +fileName, encoding="utf-8" ) as file:
-            lines = []
-            for line in file:
-                if "----" not in line:
-                    lines.append(line)
-                
-        with open("data/" +fileName, 'w' ,encoding="utf-8") as f:
-            f.write("---- Applied Jobs Data ---- created at: " +timeStr+ "\n" )
-            f.write("---- Number | Job Title | Company | Location | Work Place | Posted Date | Applications | Result "   +"\n" )
-            for line in lines: 
-                f.write(line)
-            f.write(text+ "\n")
-            
-    except:
-        with open("data/" +fileName, 'w', encoding="utf-8") as f:
-            f.write("---- Applied Jobs Data ---- created at: " +timeStr+ "\n" )
-            f.write("---- Number | Job Title | Company | Location | Work Place | Posted Date | Applications | Result "   +"\n" )
+    """Append one audit line without truncating the day's log.
 
-            f.write(text+ "\n")
+    The rewrite used to open the file with ``'w'`` and, on any error, replace
+    it with a header plus only the newest line. Write the full contents to a
+    temp file and replace the log only after that write succeeds.
+    """
+    timeStr = time.strftime("%Y%m%d")
+    directory = "data"
+    os.makedirs(directory, exist_ok=True)
+    fileName = os.path.join(directory, "Applied Jobs DATA - " + timeStr + ".txt")
+    header = (
+        "---- Applied Jobs Data ---- created at: " + timeStr + "\n"
+        "---- Number | Job Title | Company | Location | Work Place | Posted Date | Applications | Result \n"
+    )
+    prior = ""
+    if os.path.exists(fileName):
+        with open(fileName, encoding="utf-8") as file:
+            prior = "".join(line for line in file if "----" not in line)
+    body = header + prior
+    line = text if str(text).endswith("\n") else str(text) + "\n"
+    body += line
+    temporary = fileName + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        handle.write(body)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, fileName)
 
 def printInfoMes(bot:str):
     prYellow("ℹ️ " +bot+ " is starting soon... ")
