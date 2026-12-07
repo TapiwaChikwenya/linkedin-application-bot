@@ -596,6 +596,20 @@ def unanswered_fields(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return pending
 
 
+def _option_contains_phrase(option_text: str, wanted: str) -> bool:
+    """True when ``wanted`` is the whole option or a whole word inside it.
+
+    ``1`` must not select ``10+``, and ``no`` must not select ``None``.
+    ``no`` still selects ``No, I do not`` because the comma is a boundary.
+    """
+    if not wanted or not option_text:
+        return False
+    if option_text == wanted:
+        return True
+    pattern = r"(?<!\w)" + re.escape(wanted) + r"(?!\w)"
+    return re.search(pattern, option_text) is not None
+
+
 def match_option(value: str, options: list[str]) -> str:
     wanted = " ".join((value or "").split()).lower()
     cleaned = [str(item).strip() for item in options if str(item).strip()]
@@ -605,10 +619,6 @@ def match_option(value: str, options: list[str]) -> str:
         if option.lower() == wanted:
             return option
     for option in cleaned:
-        if wanted in option.lower() or option.lower() in wanted:
+        if _option_contains_phrase(option.lower(), wanted):
             return option
-    if wanted in {"yes", "no"}:
-        for option in cleaned:
-            if option.lower().startswith(wanted):
-                return option
     return ""

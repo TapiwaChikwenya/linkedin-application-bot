@@ -159,6 +159,21 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
 └── pyproject.toml            # package and tool configuration
 ```
 
+## Answer and audit safety
+
+These guards do not raise the 12-per-run or 25-per-local-day caps.
+
+- A later "already applied" skip does not overwrite a job that is already
+  `applied`. The daily counter only counts rows that are still `applied`, so
+  replacing that status would let the same local day continue past the cap.
+- Select and radio answers match the whole option, then a whole word. `1` does
+  not select `10+`, and `no` does not select `None`. `no` still selects
+  `No, I do not`.
+- A model answer is applied only when its question text matches the field.
+  `Years of Python experience` does not fill a field labeled `Years`.
+- The daily file `data/Applied Jobs DATA - YYYYMMDD.txt` is rewritten via a
+  temporary file. A failed write leaves the previous lines in place.
+
 ## Known limitations
 
 - LinkedIn changes its DOM frequently; accessible selectors and saved diagnostics reduce but do not
