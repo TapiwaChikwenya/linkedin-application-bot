@@ -175,6 +175,37 @@ approved RAG memory. See [llm.md](docs/llm.md). Daily operation is: open
 `Start-Dashboard.cmd`, click **Start run**. Search keywords stay in `config.py`;
 model / resume / caps / schedule are on **Settings**.
 
+## Feature index
+
+Every operator surface in this tree, and the doc that owns it. Caps stay at
+12 submitted applications in a run and 25 in a local calendar day. This
+project does not raise those caps, bypass CAPTCHA, or bypass MFA.
+
+LinkedIn Help, [Easy Apply limits](https://www.linkedin.com/help/linkedin/answer/a8068422),
+still says a member can submit "a set number" per day and that the limit
+resets at the end of the UTC day. The page's own "Last updated" line was
+still "1 year ago" when read on 2026-12-08. LinkedIn does not publish the
+number. The 12 and 25 figures are this project's ceilings, not LinkedIn's.
+
+| Surface | Code | Doc |
+|---|---|---|
+| Operator console | `Start-Dashboard.cmd`, `linkedin_easy_apply.dashboard` | [docs/dashboard.md](docs/dashboard.md) |
+| One-click start, login, stop | Dashboard buttons. `Start-Bot.cmd`, `Start-Ollama.cmd`, and `Login-LinkedIn.cmd` are fallbacks | [docs/running.md](docs/running.md) |
+| Search and Easy Apply loop | `linkedin.py`, `search_page`, `job_page`, `job_card` | [docs/running.md](docs/running.md) |
+| Human pacing | `pacing.py`, `constants.py` | [docs/configuration.md](docs/configuration.md) |
+| Daily and per-run caps | `quota.py`. File `data/application_quota.json` plus SQLite applies | [docs/running.md](docs/running.md) |
+| Schedule windows | `scheduler.py` (`RunScheduler`), settings overlay | [docs/running.md](docs/running.md) |
+| Answer order | Approved SQLite rows, then `config.py` bootstrap maps, then local Ollama | [docs/llm.md](docs/llm.md) |
+| Job-fit gate | `job_fit.py` | [docs/llm.md](docs/llm.md) |
+| Question capture, classify, seed | `question_capture.py`, `question_classifier.py`, `question_generator.py` | [docs/llm.md](docs/llm.md) |
+| Operator metrics | `GET /api/metrics`, `job_metrics.py` | [docs/metrics.md](docs/metrics.md) |
+| Settings | Model, resume PDF, caps, schedule, work history. SQLite overlay; `.env` is fallback | [docs/dashboard.md](docs/dashboard.md) |
+| Audit log | `data/Applied Jobs DATA - YYYYMMDD.txt` | [docs/running.md](docs/running.md) |
+| Failure artifacts | `data/easy_apply_failure_*` and page HTML. Served only when the file name matches the artifact pattern | [docs/running.md](docs/running.md) |
+| Diagnostics | `diagnostics.py`, screenshots | [docs/dashboard.md](docs/dashboard.md) |
+
+Module map and SQLite migration order: [docs/architecture.md](docs/architecture.md).
+
 ## License
 
 See [LICENSE.md](LICENSE.md).
