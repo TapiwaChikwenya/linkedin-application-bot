@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Iterator
 
 DEFAULT_QUOTA_PATH = os.path.join("data", "application_quota.json")
 
@@ -71,11 +72,63 @@ def applications_today(path: str = DEFAULT_QUOTA_PATH, store: Any | None = None)
     return max(file_count, int(store.count_applied_on_local_day()))
 
 
+def _lock_quota_handle(handle) -> None:
+    """Block until this process holds an exclusive lock on the quota lock file."""
+    if os.name == "nt":
+        import msvcrt
+
+        handle.seek(0)
+        if handle.read(1) == b"":
+            handle.write(b"\0")
+            handle.flush()
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+        return
+    import fcntl
+
+    fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+
+
+def _unlock_quota_handle(handle) -> None:
+    if os.name == "nt":
+        import msvcrt
+
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        return
+    import fcntl
+
+    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
+def _quota_lock(path: str) -> Iterator[None]:
+    """Serialize read-modify-write of the daily quota file.
+
+    Two local processes can both read count N and both write N+1. The file
+    replace is atomic, so the second write wins and one application is not
+    counted. The caps stay where they are; this only stops a lost increment.
+    """
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    handle = open(path + ".lock", "a+b")
+    locked = False
+    try:
+        _lock_quota_handle(handle)
+        locked = True
+        yield
+    finally:
+        if locked:
+            _unlock_quota_handle(handle)
+        handle.close()
+
+
 def record_application(path: str = DEFAULT_QUOTA_PATH) -> int:
-    payload = load_quota(path)
-    payload["count"] = int(payload["count"]) + 1
-    save_quota(payload, path)
-    return int(payload["count"])
+    with _quota_lock(path):
+        payload = load_quota(path)
+        payload["count"] = int(payload["count"]) + 1
+        save_quota(payload, path)
+        return int(payload["count"])
 
 
 def remaining_applications(
