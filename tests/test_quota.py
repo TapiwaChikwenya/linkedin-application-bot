@@ -1,3 +1,5 @@
+import threading
+
 from linkedin_easy_apply.quota import (
     applications_today,
     load_quota,
@@ -37,6 +39,19 @@ def test_sqlite_applies_count_when_the_quota_file_is_behind(tmp_path):
     assert applications_today(str(path), store=store) == 2
     assert remaining_applications(0, max_per_run=12, max_per_day=2, path=str(path), store=store) == 0
     store.close()
+
+
+def test_concurrent_records_do_not_drop_a_count(tmp_path):
+    path = tmp_path / "quota.json"
+    threads = [
+        threading.Thread(target=record_application, args=(str(path),))
+        for _ in range(20)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert applications_today(str(path)) == 20
 
 
 def test_quota_file_still_counts_when_it_is_ahead_of_sqlite(tmp_path):
