@@ -71,6 +71,16 @@ def import_text_logs(store: Store, data_dir: str = "data") -> int:
             parsed = parse_log_line(line)
             if not parsed:
                 continue
+            # A later SQLite apply must survive the next dashboard start.
+            # The text log can still end with an older failure for that job
+            # when the audit write failed after the apply was recorded.
+            existing = store.get_job(parsed["job_id"])
+            if (
+                existing is not None
+                and str(existing.get("status") or "") == "applied"
+                and parsed["status"] != "applied"
+            ):
+                continue
             store.upsert_job(
                 parsed["job_id"],
                 title=parsed["title"],

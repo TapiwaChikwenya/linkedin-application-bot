@@ -115,6 +115,13 @@ Runtime artifacts are written under `data/`:
 
 The entire directory is ignored by Git because these files can contain personal information.
 
+On startup the dashboard and `python linkedin.py` import those text logs into SQLite.
+A line that is not an apply does not change a job SQLite already marks `applied`.
+An older failure left in the log (for example when the audit write failed after the
+apply was saved) stays a failure in the file and an apply in the console. A failure
+line still imports when that job is not already applied. Caps stay 12 per run and
+25 per local calendar day.
+
 ## Development
 
 The default **regression gate** for any new feature is:
