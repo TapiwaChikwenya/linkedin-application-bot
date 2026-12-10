@@ -50,6 +50,33 @@ def test_import_text_logs(tmp_path):
     store.close()
 
 
+def test_reimport_does_not_downgrade_applied_to_failed_from_stale_log_line(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.upsert_job(
+        "1111111111",
+        title="Senior Data Engineer",
+        company="Acme",
+        status="applied",
+        reason="Just Applied",
+        applied_at="2026-01-01T12:00:00+00:00",
+    )
+    log = tmp_path / "Applied Jobs DATA - 20260101.txt"
+    log.write_text(
+        "1 | T | C | | | | * Couldn't apply. Job: https://www.linkedin.com/jobs/view/1111111111\n",
+        encoding="utf-8",
+    )
+    assert import_text_logs(store, str(tmp_path)) == 0
+    job = store.get_job("1111111111")
+    assert job is not None
+    assert job["status"] == "applied"
+    assert job["applied_at"] == "2026-01-01T12:00:00+00:00"
+    fresh = Store(str(tmp_path / "other.sqlite"))
+    assert import_text_logs(fresh, str(tmp_path)) == 1
+    assert fresh.get_job("1111111111")["status"] == "failed"
+    fresh.close()
+    store.close()
+
+
 def test_reimport_does_not_move_an_existing_apply_onto_today(tmp_path):
     log = tmp_path / "Applied Jobs DATA - 20260917.txt"
     log.write_text(SAMPLE, encoding="utf-8")
