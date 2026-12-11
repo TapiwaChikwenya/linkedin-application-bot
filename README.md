@@ -60,7 +60,7 @@ From PowerShell in the project folder:
 
 Then click **Start run**. Close the dashboard window to stop the console (the worker can keep running until you click Stop). The dashboard window stays open so errors are readable. Do not type `Activate.ps1` or `linkedin-easy-apply.exe` from inside `.venv\Scripts`; PowerShell ignores files in the current folder unless they are prefixed with `.\`.
 
-The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
+The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). A schedule window that omits `days` runs every day. A window must name at least one weekday; an empty `days` list is rejected, so clearing the checklist cannot become all seven days. See [running documentation](docs/running.md).
 
 The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM.
 

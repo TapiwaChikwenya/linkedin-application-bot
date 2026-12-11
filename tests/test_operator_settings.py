@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from linkedin_easy_apply.operator_settings import (
     normalize_windows,
     schedule_status,
@@ -45,6 +47,16 @@ def test_schedule_window_excludes_evening_and_weekend():
     assert friday_evening["active"] is False
     assert friday_evening["reason"] == "outside schedule"
     assert saturday["active"] is False
+
+
+def test_empty_weekday_list_is_rejected():
+    with pytest.raises(ValueError, match="weekday"):
+        normalize_windows([{"days": [], "start": "09:00", "end": "17:00"}])
+
+
+def test_omitted_days_still_mean_every_day():
+    windows = normalize_windows([{"start": "09:00", "end": "17:00"}])
+    assert windows[0]["days"] == [0, 1, 2, 3, 4, 5, 6]
 
 
 def test_empty_schedule_is_manual_only():
