@@ -337,7 +337,9 @@ def normalize_days(raw: Any) -> list[int]:
             raise ValueError("Weekday must be 0-6 (Monday-Sunday)")
         if number not in days:
             days.append(number)
-    return days or list(range(7))
+    if not days:
+        raise ValueError("Select at least one weekday")
+    return days
 
 
 def normalize_windows(raw: Any) -> list[dict[str, Any]]:
