@@ -404,6 +404,73 @@ def test_prepare_semantic_card_clicks_only_eligible_cards(monkeypatch):
     assert bot.driver.clicks == [(1, "")]
 
 
+def test_prepare_semantic_card_does_not_reopen_recorded_jobs(monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "blackListTitles", [])
+    monkeypatch.setattr(config, "onlyApplyTitles", ["data engineer"])
+    monkeypatch.setattr(config, "blacklist", [])
+    monkeypatch.setattr(config, "onlyApply", [""])
+    monkeypatch.setattr(config, "remote", ["Remote", "Hybrid"])
+
+    class _Store:
+        def get_job(self, job_id):
+            if job_id == "4440054893":
+                return {"status": "needs_review", "title": "Senior Data Engineer"}
+            if job_id == "4469337649":
+                return {"status": "failed", "title": "Senior Data Engineer"}
+            return None
+
+    class _UrlDriver:
+        def __init__(self):
+            self.url = "https://www.linkedin.com/jobs/search-results/?currentJobId=111"
+            self.clicks = []
+
+        def execute_script(self, _script, *args):
+            self.clicks.append(args)
+            self.url = "https://www.linkedin.com/jobs/search-results/?currentJobId=4469337649"
+            return "clicked"
+
+        @property
+        def current_url(self):
+            return self.url
+
+    bot = Linkedin.__new__(Linkedin)
+    bot.store = _Store()
+    bot.driver = _UrlDriver()
+    recorded, recorded_skip = bot.prepare_semantic_card(
+        0,
+        {
+            "paras": [
+                "Senior Data Engineer (Verified job) Senior Data Engineer",
+                "Quantiphi",
+                "United States (Remote)",
+                "Easy Apply",
+            ],
+            "job_id": "4440054893",
+        },
+    )
+    assert recorded.job_id == "4440054893"
+    assert recorded_skip == ("needs_review", "Already recorded as needs_review")
+    assert bot.driver.clicks == []
+
+    revealed, revealed_skip = bot.prepare_semantic_card(
+        1,
+        {
+            "paras": [
+                "Senior Data Engineer (Verified job) Senior Data Engineer",
+                "Quantiphi",
+                "United States (Remote)",
+                "Easy Apply",
+            ],
+            "job_id": "",
+        },
+    )
+    assert revealed.job_id == "4469337649"
+    assert revealed_skip == ("failed", "Already recorded as failed")
+    assert bot.driver.clicks == [(1, "")]
+
+
 def test_prepare_semantic_card_skips_when_click_does_not_reveal_id(monkeypatch):
     import config
     import linkedin

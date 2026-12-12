@@ -163,6 +163,14 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
 
 - LinkedIn changes its DOM frequently; accessible selectors and saved diagnostics reduce but do not
   eliminate maintenance.
+- Semantic search cards use the same stored-status rule as the list layout. A job already recorded as
+  `applied`, `already_applied`, `needs_review`, `failed`, or `skipped_fit` is not opened again from
+  the results page. `needs_review` is retried only after that question is answerable.
+- A city typeahead is filled only for a location or city control. A free-text prompt such as
+  "Why do you want to work in this location?" is left for an approved answer or the local model.
+  Caps stay at 12 applies per run and 25 per local calendar day. LinkedIn's own Easy Apply help page,
+  last checked 2026-12-12, still does not publish a numeric daily limit. It says the unpublished
+  limit resets at the end of the day in UTC, and that applying too quickly triggers a temporary pause.
 - Employer-specific free-text questions still need facts in the resume, `config.py`, or
   `LINKEDIN_APPLICANT_SUMMARY`. The local model will not invent essays.
 - Applications submitted through LinkedIn cannot generally be edited or withdrawn through Easy Apply.
