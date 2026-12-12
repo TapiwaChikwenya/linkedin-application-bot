@@ -72,6 +72,22 @@ const match = text.match(/(\d[\d,]*\+?)\s+results\b/i);
 return match ? (match[1] + " results") : "";
 """
 
+_ESSAY_LOCATION_MARKERS = ("why ", "describe", "explain", "tell us", "tell me")
+
+
+def _is_city_typeahead_label(question: str, kind: str = "") -> bool:
+    """True for a city/location control, false for an essay that mentions location."""
+    text = " ".join(str(question or "").lower().split())
+    if not text:
+        return False
+    if any(marker in text for marker in _ESSAY_LOCATION_MARKERS):
+        return False
+    kind_name = str(kind or "").lower()
+    exact_city = text in {"location", "city"} or text.startswith("location (")
+    if kind_name == "textarea" and "city" not in text and not exact_city:
+        return False
+    return "city" in text or "location" in text
+
 
 class Linkedin:
     modalSelector = ", ".join(DIALOG_SELECTORS)
@@ -786,10 +802,9 @@ class Linkedin:
             job_id=str((payload or {}).get("job_id") or ""),
         )
         if card.job_id:
-            stored = self.stored_job(card.job_id)
-            stored_status = str((stored or {}).get("status") or "")
-            if stored_status in {"applied", "already_applied"}:
-                return card, card_skip_decision(card, applied_in_store=True)
+            recorded = self._stored_semantic_skip(card)
+            if recorded is not None:
+                return recorded
         if not card.job_id and card_skip_decision(replace(card, job_id="pending")) is None:
             found = self._activate_semantic_card(
                 index,
@@ -798,11 +813,24 @@ class Linkedin:
             if not found:
                 return card, ("skipped_filter", SKIP_NO_JOB_ID)
             card = replace(card, job_id=found)
-            stored = self.stored_job(found)
-            stored_status = str((stored or {}).get("status") or "")
-            if stored_status in {"applied", "already_applied"}:
-                return card, card_skip_decision(card, applied_in_store=True)
+            recorded = self._stored_semantic_skip(card)
+            if recorded is not None:
+                return recorded
         return card, card_skip_decision(card)
+
+    def _stored_semantic_skip(
+        self, card: SearchCard
+    ) -> tuple[SearchCard, tuple[str, str]] | None:
+        """Honor the same stored statuses as the legacy list card.
+
+        Semantic results used to reopen needs_review, failed, and skipped_fit
+        jobs because only applied / already_applied short-circuited the click.
+        """
+        stored = self.stored_job(card.job_id)
+        stored_status = str((stored or {}).get("status") or "")
+        if stored_status in {"applied", "already_applied", "skipped_fit", "failed", "needs_review"}:
+            return card, card_skip_decision(card, stored_status=stored_status)
+        return None
 
     def _collect_card(self, card: SearchCard, skip: tuple[str, str] | None, cards_to_open: list) -> str:
         if skip:
@@ -2406,8 +2434,10 @@ class Linkedin:
         matched = None
         if city_field is None:
             for field in fields:
-                question = str(field.get("question") or "").lower()
-                if "city" in question or "location" in question:
+                if _is_city_typeahead_label(
+                    str(field.get("question") or ""),
+                    str(field.get("kind") or ""),
+                ):
                     city_field = field.get("_element")
                     matched = field
                     break
@@ -2416,6 +2446,11 @@ class Linkedin:
                 if field.get("_element") is city_field:
                     matched = field
                     break
+        if matched is not None and not _is_city_typeahead_label(
+            str(matched.get("question") or ""),
+            str(matched.get("kind") or ""),
+        ):
+            return ""
         if city_field is None:
             return ""
         try:

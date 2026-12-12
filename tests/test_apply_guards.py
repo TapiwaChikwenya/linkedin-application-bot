@@ -180,6 +180,40 @@ def test_location_typeahead_failure_is_a_skip_and_does_not_click_next(monkeypatc
     assert "Location (city)" in result
 
 
+def test_location_typeahead_does_not_fill_an_essay_about_location(monkeypatch):
+    import linkedin as linkedin_module
+
+    monkeypatch.setattr(config, "application_city", "Dallas, Texas", raising=False)
+    keys = []
+
+    class Box:
+        def get_attribute(self, _name):
+            return ""
+
+        def click(self):
+            return None
+
+        def send_keys(self, *args):
+            keys.append(args)
+
+    bot = Linkedin.__new__(Linkedin)
+    bot.findFieldByLabel = lambda *_args, **_kwargs: None
+    essay = {
+        "question": "Why do you want to work in this location?",
+        "kind": "textarea",
+        "required": True,
+        "value": "",
+        "_element": Box(),
+    }
+    assert bot.fill_location_typeahead(None, [essay], "4482544960") == ""
+    assert keys == []
+    assert linkedin_module._is_city_typeahead_label("Location (city)", "text")
+    assert linkedin_module._is_city_typeahead_label("Work location", "text")
+    assert not linkedin_module._is_city_typeahead_label(
+        "Why do you want to work in this location?", "textarea"
+    )
+
+
 def test_validation_phrase_and_page_counter_ignore_percent():
     assert is_inline_validation("This field is required")
     assert not is_inline_validation("6 of 150 characters")
