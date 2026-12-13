@@ -96,6 +96,8 @@ LINKEDIN_RESUME_PATH=C:\path\to\resume.pdf
 ```
 If you use Chrome, set `LINKEDIN_EMAIL` and `LINKEDIN_PASSWORD`. Firefox can reuse `FIREFOX_PROFILE_PATH` instead of storing a password.
 
+Year answers are whole numbers of zero or more. A fractional value such as 4.5 is left blank rather than truncated, and a negative value is never submitted. Skill names match as their own words: a SQL mapping does not fill a NoSQL or MySQL question.
+
 Unknown screening questions are not invented as long essays. Approved SQLite answers fill first,
 then specific `config.py` **bootstrap** maps (not generic experience→Yes or
 `years_experience["default"]` — those catch-alls are removed). If Ollama is running
