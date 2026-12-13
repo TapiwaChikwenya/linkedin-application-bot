@@ -84,8 +84,16 @@ def test_sponsorship_is_not_inferred_from_work_authorization(tmp_path):
 
 def test_integer_years_only_and_never_global_default():
     assert integer_years(4) == "4"
+    assert integer_years(4.0) == "4"
     assert integer_years("4 years") == "4"
+    assert integer_years("4.0") == "4"
     assert integer_years("about four") == ""
+    assert integer_years(4.5) == ""
+    assert integer_years(-2) == ""
+    assert integer_years(-1.0) == ""
+    assert integer_years("-1") == ""
+    assert integer_years(float("inf")) == ""
+    assert integer_years(float("nan")) == ""
     fallback = conservative_inferred_value(
         {"question": "How many years of COBOL experience do you have?", "kind": "number"},
         {"sql": 9, "default": 9},
@@ -98,6 +106,23 @@ def test_integer_years_only_and_never_global_default():
     assert named is not None
     assert named.value == "9"
     assert named.interpolated is False
+    nosql = conservative_inferred_value(
+        {"question": "How many years of NoSQL experience do you have?", "kind": "number"},
+        {"sql": 9},
+    )
+    assert nosql is None
+    mysql = conservative_inferred_value(
+        {"question": "How many years of MySQL experience do you have?", "kind": "number"},
+        {"sql": 9},
+    )
+    assert mysql is None
+    postgres = conservative_inferred_value(
+        {"question": "How many years of PostgreSQL experience do you have?", "kind": "number"},
+        {"postgresql": 3},
+    )
+    assert postgres is not None
+    assert postgres.value == "3"
+    assert postgres.interpolated is False
 
 
 def test_answer_unanswered_does_not_call_again_when_the_first_omits(monkeypatch):

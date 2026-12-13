@@ -70,13 +70,17 @@ class InferredAnswer:
 
 
 def integer_years(value: Any) -> str:
-    """Return a whole-year string, or empty when the value is not a clean integer."""
+    """Return a whole-year string, or empty when the value is not a clean integer.
+
+    Negative years, infinities, and fractional floats are not answers. Truncating
+    4.5 to 4 would submit a year count the applicant did not record.
+    """
     if value is None or isinstance(value, bool):
         return ""
     if isinstance(value, int):
-        return str(value)
+        return str(value) if value >= 0 else ""
     if isinstance(value, float):
-        if math.isnan(value):
+        if not math.isfinite(value) or not value.is_integer() or value < 0:
             return ""
         return str(int(value))
     text = " ".join(str(value).split())
@@ -85,7 +89,10 @@ def integer_years(value: Any) -> str:
     match = _INTEGER_YEARS_RE.fullmatch(text)
     if not match:
         return ""
-    return str(int(match.group(1)))
+    years = int(match.group(1))
+    if years < 0:
+        return ""
+    return str(years)
 
 
 def is_years_question(text: str) -> bool:
@@ -116,14 +123,28 @@ def skill_catalog(extra: Any | None = None) -> list[str]:
     return names
 
 
+def skill_mentioned(skill: str, blob: str) -> bool:
+    """True when the skill is its own token, not a piece of a longer name.
+
+    ``sql`` matches ``years of sql`` and does not match ``nosql`` or ``mysql``.
+    Longer catalog names are still preferred by ``named_skills_in_question``.
+    """
+    needle = " ".join(str(skill or "").split()).casefold()
+    hay = " ".join(str(blob or "").split()).casefold()
+    if not needle or not hay:
+        return False
+    return (
+        re.search(r"(?<![a-z0-9])" + re.escape(needle) + r"(?![a-z0-9])", hay) is not None
+    )
+
+
 def named_skills_in_question(question: str, extra: Any | None = None) -> list[str]:
     blob = normalize_question(question)
     if not blob:
         return []
     found: list[str] = []
     for skill in skill_catalog(extra):
-        needle = skill.casefold()
-        if needle and needle in blob:
+        if skill_mentioned(skill, blob):
             found.append(skill)
     return found
 
