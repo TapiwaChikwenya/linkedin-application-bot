@@ -15,6 +15,23 @@ _Cfg = SimpleNamespace(
 )
 
 
+def test_resume_sql_token_does_not_match_inside_another_name():
+    cfg = SimpleNamespace(years_experience={"python": 5}, yes_no_answers=[], resume_path="")
+    buried = build_seed_questions(
+        cfg,
+        resume_text="MySQL replicas, a NoSQL document store, and PostgreSQL migrations.",
+    )
+    buried_text = [seed.raw_question for seed in buried]
+    assert not any(text.startswith("How many years of SQL ") for text in buried_text)
+    assert not any(text == "Do you have experience with SQL?" for text in buried_text)
+    assert any("PostgreSQL" in text for text in buried_text)
+    plain = build_seed_questions(cfg, resume_text="Five years of SQL reporting.")
+    assert any(
+        text.startswith("How many years of SQL ")
+        for text in (seed.raw_question for seed in plain)
+    )
+
+
 def test_skill_label_keeps_common_acronyms():
     assert skill_label("sql") == "SQL"
     assert skill_label("azure data factory") == "Azure Data Factory"

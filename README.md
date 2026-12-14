@@ -101,6 +101,10 @@ then specific `config.py` **bootstrap** maps (not generic experience→Yes or
 `years_experience["default"]` — those catch-alls are removed). If Ollama is running
 locally, leftover short fields can be generated from resume facts plus those approved answers.
 Approving Questions rows grows RAG memory; it does not fine-tune Ollama.
+**Generate seed questions** adds common Easy Apply prompts, one years prompt
+per `years_experience` skill, and resume-tool prompts. A tool name matches as
+its own word: MySQL, NoSQL, and PostgreSQL do not also seed a SQL question.
+A resume that says SQL still does.
 See [docs/llm.md](docs/llm.md). Never put a password, session cookie, phone number, resume, or
 browser profile path in a committed file.
 
