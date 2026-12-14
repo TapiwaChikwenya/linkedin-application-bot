@@ -609,6 +609,7 @@ flowchart TD
 
 - Duplicate identity: counted in `skipped`, no second row.
 - Missing resume: skill-year and common patterns still insert; resume-tool extras are omitted.
+- Resume tool names match as whole tokens. MySQL, NoSQL, and PostgreSQL do not also seed a SQL years question. The word SQL still does.
 - Existing DBs that reject `source=seed`: rows store as `manual` with `provenance=seed`.
 
 ### Security considerations

@@ -7,6 +7,7 @@ an answer in the dashboard.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -163,6 +164,19 @@ def years_prompts_from_config(years_experience: dict[str, Any] | None) -> list[S
     return seeds
 
 
+def skill_token_in_text(needle: str, blob: str) -> bool:
+    """True when ``needle`` is its own token, not a piece of a longer name.
+
+    ``sql`` is inside MySQL, NoSQL, and PostgreSQL. A substring check would
+    seed a SQL years question from a resume that never listed SQL.
+    """
+    text = " ".join(str(needle or "").casefold().split())
+    if not text:
+        return False
+    pattern = r"(?<![a-z0-9])" + re.escape(text) + r"(?![a-z0-9])"
+    return re.search(pattern, blob) is not None
+
+
 def tools_from_resume(resume_text: str, known_labels: set[str]) -> list[str]:
     blob = " ".join(str(resume_text or "").casefold().split())
     if not blob:
@@ -173,7 +187,7 @@ def tools_from_resume(resume_text: str, known_labels: set[str]) -> list[str]:
         key = label.casefold()
         if key in seen:
             continue
-        if needle not in blob:
+        if not skill_token_in_text(needle, blob):
             continue
         seen.add(key)
         found.append(label)
