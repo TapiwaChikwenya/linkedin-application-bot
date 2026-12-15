@@ -2,6 +2,7 @@ from pathlib import Path
 
 from linkedin import Linkedin
 from linkedin_easy_apply.job_card import (
+    APPLY_KIND_APPLIED,
     APPLY_KIND_EASY,
     APPLY_KIND_MISSING,
     SKIP_ALREADY_APPLIED,
@@ -13,6 +14,7 @@ from linkedin_easy_apply.job_card import (
     SearchCard,
     apply_card_fallbacks,
     card_skip_decision,
+    classify_card_apply,
     jobs_allowed_to_open,
     normalize_job_id,
     parse_aria_label,
@@ -467,3 +469,34 @@ def test_semantic_page_signature_keeps_same_title_at_different_companies():
         },
     ]
     assert Linkedin._semantic_page_signature(first) == Linkedin._semantic_page_signature(selected_moved)
+
+
+def test_applied_footer_wins_when_easy_apply_method_remains():
+    assert classify_card_apply("Applied Easy Apply") == APPLY_KIND_APPLIED
+    assert classify_card_apply("Easy Apply") == APPLY_KIND_EASY
+    assert classify_card_apply("Applied Scientist Easy Apply") == APPLY_KIND_EASY
+
+
+def test_semantic_applied_scientist_stays_easy_apply():
+    card = parse_semantic_card(
+        [
+            "Applied Scientist",
+            "Acme",
+            "United States (Remote)",
+            "Easy Apply",
+        ],
+        job_id="4470000001",
+    )
+    assert card.title == "Applied Scientist"
+    assert card.apply_kind == APPLY_KIND_EASY
+    applied = parse_semantic_card(
+        [
+            "Data Engineer",
+            "Acme",
+            "United States (Remote)",
+            "Applied",
+            "Easy Apply",
+        ],
+        job_id="4470000002",
+    )
+    assert applied.apply_kind == APPLY_KIND_APPLIED

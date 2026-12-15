@@ -79,6 +79,12 @@ _ALREADY_APPLIED = re.compile(
     re.IGNORECASE,
 )
 _APPLIED_TOKEN = re.compile(r"(?:^|[\s·•,])applied(?:$|[\s·•,])", re.IGNORECASE)
+# A title, not a footer status. "Applied Scientist" must stay Easy Apply.
+_APPLIED_ROLE = re.compile(
+    r"\bapplied\s+(?:scientist|science|research|researcher|ml|machine|ai|data|"
+    r"physics|math|mathematics|economics|statistics|learning)\b",
+    re.IGNORECASE,
+)
 _JOB_VIEW_ID = re.compile(r"/jobs/view/(\d+)", re.IGNORECASE)
 _SELECTED_PREFIX = re.compile(r"^selected,\s*", re.IGNORECASE)
 _VERIFIED_SPLIT = re.compile(r"\s*\(verified job\)\s*", re.IGNORECASE)
@@ -150,14 +156,28 @@ def parse_aria_label(label: str) -> tuple[str, str]:
     return cleaned, ""
 
 
+def _has_applied_status(blob: str) -> bool:
+    """Footer Applied wins over an Easy Apply method label.
+
+    LinkedIn keeps the Easy Apply method on a card after the member has
+    applied. A title such as Applied Scientist is not that footer status.
+    """
+    if _ALREADY_APPLIED.search(blob):
+        return True
+    if not _APPLIED_TOKEN.search(blob):
+        return False
+    if not _APPLIED_ROLE.search(blob):
+        return True
+    remainder = _APPLIED_ROLE.sub(" ", blob)
+    return bool(_APPLIED_TOKEN.search(remainder))
+
+
 def classify_card_apply(text: str, href: str = "", class_name: str = "") -> str:
     """Classify Easy Apply / applied / external from card footer signals."""
     blob = " ".join(filter(None, [text, href, class_name])).lower().replace("&amp;", "&")
     if not blob.strip():
         return APPLY_KIND_MISSING
-    if _ALREADY_APPLIED.search(blob) or (
-        _APPLIED_TOKEN.search(blob) and "easy apply" not in blob
-    ):
+    if _has_applied_status(blob):
         return APPLY_KIND_APPLIED
     if any(
         token in blob
@@ -345,13 +365,16 @@ def parse_semantic_card(paragraphs: list[str], job_id: str = "") -> SearchCard:
     title = semantic_title(paras[0]) if paras else ""
     company = paras[1] if len(paras) > 1 else ""
     location = paras[2] if len(paras) > 2 else ""
-    blob = " ".join(paras)
+    # Status lives after title, company, and location. The title is not a
+    # footer: "Applied Scientist" must not hide an Easy Apply button.
+    status_parts = paras[3:]
+    status_blob = " ".join(status_parts) if status_parts else " ".join(paras[1:])
     return SearchCard(
         job_id=normalize_job_id(job_id),
         title=title,
         company=company,
         location=location,
-        apply_kind=classify_card_apply(blob),
+        apply_kind=classify_card_apply(status_blob),
         source="semantic",
         snippet="",
     )
