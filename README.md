@@ -159,6 +159,25 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
 └── pyproject.toml            # package and tool configuration
 ```
 
+## Feature index
+
+| Surface | What it does |
+|---|---|
+| `Start-Dashboard.cmd` | Operator console at `http://127.0.0.1:8787` |
+| Start run | Starts Ollama, then one Easy Apply worker |
+| Stop | Stops the worker. Stop Ollama stops the serve process this console started |
+| Login | Opens the bot Firefox profile at LinkedIn login |
+| Questions | Reviews captured prompts. Seed generation inserts pending rows only |
+| Settings | Model, resume PDF, caps, and local-timezone windows. `.env` is the fallback |
+| Live / Applications / Diagnostics | Status, history, screenshots, `GET /api/metrics` |
+| Job fit | Local Llama score. Below the threshold the worker skips the listing |
+| Answers | Approved SQLite rows, then `config.py` bootstrap maps, then the local model for leftovers |
+| Quota | Stop after 12 applies in a run or 25 in the local calendar day |
+| Search cards | Easy Apply, external, or already applied. A card that shows both Applied and Easy Apply is already applied. A title such as Applied Scientist stays Easy Apply |
+| Audit | `data/` logs and failure HTML. The directory is gitignored |
+
+Caps stay at 12 per run and 25 per local day. The assistant does not bypass CAPTCHA, MFA, or LinkedIn limits.
+
 ## Known limitations
 
 - LinkedIn changes its DOM frequently; accessible selectors and saved diagnostics reduce but do not
