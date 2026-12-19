@@ -317,10 +317,15 @@ def resolve_live_owned_pid(
 
     if heartbeat_ok:
         worker_pid = _int_pid(state.get("pid"))
-        if worker_pid > 0:
+        # A fresh heartbeat is not proof the process is still alive. After a
+        # crash the lease file can stay young for HEARTBEAT_TIMEOUT_SECONDS.
+        if worker_pid > 0 and check(worker_pid):
             return worker_pid
         # Launcher is still starting and has not claimed a worker PID yet.
-        return pids[0] if pids else None
+        for pid in pids:
+            if check(pid):
+                return pid
+        return None
     try:
         started_at = float(state.get("started_at") or 0)
     except (TypeError, ValueError):

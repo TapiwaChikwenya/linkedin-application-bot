@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 APPLIED = frozenset({"applied"})
@@ -146,6 +146,29 @@ def _is_today(row: dict[str, Any], today: str) -> bool:
     return seen.startswith(today) or applied.startswith(today)
 
 
+def _row_day(row: dict[str, Any]) -> date | None:
+    for key in ("applied_at", "seen_at"):
+        stamp = str(row.get(key) or "")[:10]
+        try:
+            return date.fromisoformat(stamp)
+        except ValueError:
+            continue
+    return None
+
+
+def _in_last_7_days(row: dict[str, Any], today: str) -> bool:
+    """Inclusive local calendar window: today and the previous six days."""
+    try:
+        end = date.fromisoformat(today)
+    except ValueError:
+        return False
+    day = _row_day(row)
+    if day is None:
+        return False
+    start = end - timedelta(days=6)
+    return start <= day <= end
+
+
 def _tally(
     rows: list[dict[str, Any]],
     key_fn,
@@ -224,8 +247,13 @@ def build_metrics(
     rows = [row for row in (jobs or []) if isinstance(row, dict)]
     day = today or local_today()
     today_rows = [row for row in rows if _is_today(row, day)]
+    week_rows = [row for row in rows if _in_last_7_days(row, day)]
     today_window = _metrics_window(today_rows, since=day, until=day)
-    week_window = _metrics_window(rows, since=day, until=day)
+    try:
+        week_since = (date.fromisoformat(day) - timedelta(days=6)).isoformat()
+    except ValueError:
+        week_since = day
+    week_window = _metrics_window(week_rows, since=week_since, until=day)
     today_counts = today_window["totals"]
     return {
         "source": source,
