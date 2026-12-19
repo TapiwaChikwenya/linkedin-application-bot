@@ -396,8 +396,12 @@ class Linkedin:
             result, applied = self.applyProcess(offerPage, jobID)
             if applied:
                 count_applied += 1
-                record_application()
+                # Persist the SQLite row first. applications_today() takes the
+                # stricter of the quota file and the store, so a later quota
+                # write failure still counts the apply. Incrementing the file
+                # first could spend the cap with no durable applied row.
                 self.record_job(offerPage, "applied", result, details)
+                record_application()
                 sleep_human(self.pace(), "after_apply")
             else:
                 from linkedin_easy_apply.store import status_from_result

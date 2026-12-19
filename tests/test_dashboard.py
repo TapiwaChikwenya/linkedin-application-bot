@@ -432,6 +432,34 @@ def test_worker_pid_gone_marks_run_crashed(tmp_path, monkeypatch):
     assert not (tmp_path / "data" / "worker.json").exists()
 
 
+def test_fresh_heartbeat_does_not_keep_a_dead_pid_alive(tmp_path, monkeypatch):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    run_id = store.start_run("fresh-dead")
+    worker = WorkerManager(store, str(tmp_path))
+    write_state(
+        {
+            "pid": 333,
+            "launcher_pid": 111,
+            "token": "dead-run",
+            "run_id": run_id,
+            "started_at": 1000.0,
+            "heartbeat": 1000.0,
+        },
+        worker.state_path,
+    )
+    monkeypatch.setattr("linkedin_easy_apply.worker.time.time", lambda: 1020.0)
+    monkeypatch.setattr("linkedin_easy_apply.worker.pid_is_alive", lambda _pid: False)
+    monkeypatch.setattr(
+        "linkedin_easy_apply.worker.list_processes",
+        lambda: [(9999, 4, "firefox.exe")],
+    )
+
+    status = worker.status()
+
+    assert status["alive"] is False
+    assert status["run"]["status"] == "crashed"
+
+
 def test_stop_targets_only_owned_worker_tree(tmp_path, monkeypatch):
     store = Store(str(tmp_path / "assistant.sqlite"))
     run_id = store.start_run("owned-worker")

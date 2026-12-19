@@ -78,6 +78,12 @@ The legacy command remains supported:
 python linkedin.py
 ```
 
+`linkedin-easy-apply` and **Start run** load dashboard **Settings** (model, resume,
+caps, schedule) from SQLite before the worker starts. `python linkedin.py` still
+reads `config.py` and `.env` only. Prefer the package command or the dashboard
+when those Settings rows should apply. Caps stay at 12 per run and 25 per local
+calendar day on every entry point.
+
 Run only one instance at a time. Complete any CAPTCHA, multifactor authentication, or account-security
 prompt manually.
 
@@ -158,6 +164,22 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
 ├── utils.py                  # URL, browser, and audit helpers
 └── pyproject.toml            # package and tool configuration
 ```
+
+## Features
+
+| Surface | What it does |
+|---|---|
+| Dashboard (`Start-Dashboard.cmd`) | Operator console at `http://127.0.0.1:8787`: start/stop, login, questions, settings, live status, applications, diagnostics, metrics |
+| Easy Apply worker | Firefox (profile reuse) or Chrome; fills approved answers, then `config.py` maps, then a local Llama sidecar |
+| Caps | 12 applies per run, 25 per local calendar day. Unreadable quota files count as the cap already used |
+| Questions | Capture, classify, generate pending seed rows; email stays a text field |
+| Job fit | Optional local Llama score before apply |
+| Metrics | `GET /api/metrics` for today and the last 7 local calendar days |
+| Diagnostics | Failure screenshots and HTML under `data/` |
+| Audit log | `Applied Jobs DATA - YYYYMMDD.txt` |
+
+LinkedIn's Easy Apply help page still publishes no numeric daily limit. This
+project does not raise the caps above.
 
 ## Known limitations
 
