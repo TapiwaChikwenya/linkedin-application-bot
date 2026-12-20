@@ -52,3 +52,37 @@ def test_month_retry_waits_for_work_history(tmp_path, monkeypatch):
         '[{"company":"Example","title":"Engineer","start_month":"March","start_year":"2019","current":true}]',
     )
     assert [item["job_id"] for item in retryable_jobs(store, config)] == ["4482925672"]
+
+
+def test_years_retry_waits_for_a_mapped_skill(tmp_path, monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "years_experience", {}, raising=False)
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.upsert_job(
+        "4400000001",
+        title="Engineer",
+        company="Example",
+        status="needs_review",
+        reason="Unanswered required question: How many years of SQL experience do you have?",
+    )
+    assert retryable_jobs(store, config) == []
+    monkeypatch.setattr(config, "years_experience", {"sql": 9}, raising=False)
+    assert [item["job_id"] for item in retryable_jobs(store, config)] == ["4400000001"]
+
+
+def test_yes_no_retry_waits_for_a_bootstrap_rule(tmp_path, monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "yes_no_answers", [], raising=False)
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.upsert_job(
+        "4400000002",
+        title="Engineer",
+        company="Example",
+        status="needs_review",
+        reason="Unanswered required question: Will you now or in the future require sponsorship?",
+    )
+    assert retryable_jobs(store, config) == []
+    monkeypatch.setattr(config, "yes_no_answers", [(("sponsorship",), "No")], raising=False)
+    assert [item["job_id"] for item in retryable_jobs(store, config)] == ["4400000002"]

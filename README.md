@@ -47,7 +47,7 @@ From the console:
 - **Login** opens the bot Firefox profile at LinkedIn login (same flow as `--login`). Sign in, confirm the feed, close Firefox, then Start run.
 - **Stop Ollama** stops the `ollama serve` process this dashboard started.
 - **Questions** reviews captured and generated prompts. Email is a text/email input (never a select of `[email]`); refresh the page so live SQLite backfill can rewrite old rows. **Generate seed questions** inserts pending-only rows (never auto-approved).
-- **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, and optional local-timezone run windows.
+- **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, optional local-timezone run windows, work history JSON, earliest start date, and the applicant summary.
 - Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). See [docs/metrics.md](docs/metrics.md).
 
 You do **not** need `Start-Bot.cmd`, `Start-Ollama.cmd`, or `Login-LinkedIn.cmd` once the dashboard is open. Those files remain as optional fallbacks (headless worker, a manual `ollama pull`, or login from Explorer).
@@ -60,7 +60,7 @@ From PowerShell in the project folder:
 
 Then click **Start run**. Close the dashboard window to stop the console (the worker can keep running until you click Stop). The dashboard window stays open so errors are readable. Do not type `Activate.ps1` or `linkedin-easy-apply.exe` from inside `.venv\Scripts`; PowerShell ignores files in the current folder unless they are prefixed with `.\`.
 
-The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
+The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, schedule, work history, earliest start date, and applicant summary (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
 
 The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM.
 
@@ -70,6 +70,10 @@ The package command still works after the virtual environment is activated:
 .\.venv\Scripts\Activate.ps1
 linkedin-easy-apply --check
 linkedin-easy-apply
+linkedin-easy-apply --dashboard
+linkedin-easy-apply --login
+linkedin-easy-apply --pending-questions
+linkedin-easy-apply --approve-question ID --answer "..."
 ```
 
 The legacy command remains supported:
@@ -103,6 +107,34 @@ locally, leftover short fields can be generated from resume facts plus those app
 Approving Questions rows grows RAG memory; it does not fine-tune Ollama.
 See [docs/llm.md](docs/llm.md). Never put a password, session cookie, phone number, resume, or
 browser profile path in a committed file.
+
+## Features
+
+### Operator console
+- **Purpose:** start, stop, and review Easy Apply from `http://127.0.0.1:8787`.
+- **Scope:** Live, Applications, Questions, Settings, Diagnostics, Models. Hotkeys: `s` start and `x` stop on Live; `a` approve on Questions.
+- **Inputs / outputs:** dashboard actions in; SQLite history, screenshots, and `GET /api/metrics` out.
+- **Failure paths:** a second Start is blocked while the worker PID is alive. CAPTCHA and MFA stay manual.
+
+### Answer sources
+- **Purpose:** fill Easy Apply fields from approved SQLite answers, then `config.py` bootstrap maps, then a local Llama sidecar.
+- **Scope:** years maps, Yes/No keyword rules, phone, city, LinkedIn URL, work history, earliest start date. Generic `default` years and experience→Yes catch-alls are omitted.
+- **Failure paths:** unknown required questions become `needs_review`. A later run retries that job when an approved answer, work-history date, mapped skill years, or Yes/No rule can fill the field.
+
+### Caps, quota, and schedule
+- **Purpose:** keep applies slow and bounded.
+- **Scope:** 12 per run and 25 per local calendar day. Optional weekday windows in Settings.
+- **Failure paths:** an unreadable quota file counts as the daily cap already used. LinkedIn Help still publishes no numeric Easy Apply limit (checked 2026-12-20). Caps stay at 12 / 25.
+
+### Job fit, metrics, and diagnostics
+- **Purpose:** skip weak matches and show where the run spent attention.
+- **Scope:** `LINKEDIN_JOB_FIT_THRESHOLD`, `GET /api/metrics`, failure HTML/PNG under `data/`.
+- **Inputs / outputs:** search cards and job pages in; sector/market/location histograms out. A job first seen earlier still counts as applied today when `applied_at` is today.
+
+### Persistence
+- **Purpose:** keep operator state across runs.
+- **Scope:** `data/assistant.sqlite` is the system of record. Text audit logs under `data/` can be imported on dashboard or worker start.
+- **Security:** `data/` is gitignored because it can contain personal information.
 
 ## Output and diagnostics
 
