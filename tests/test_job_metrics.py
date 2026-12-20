@@ -297,3 +297,32 @@ def test_job_metrics_sql_windows(tmp_path):
     assert locations["United States"]["applied"] == 1
     assert "hospital" in payload["taxonomy"]["markets"]
     store.close()
+
+
+def test_job_metrics_counts_an_apply_retried_today(tmp_path):
+    store = Store(str(tmp_path / "metrics.sqlite"))
+    now = datetime(2026, 9, 18, 15, 0, tzinfo=timezone.utc)
+    store.upsert_job(
+        "9",
+        title="Senior Data Engineer",
+        company="Acme",
+        location="United States",
+        status="needs_review",
+    )
+    store.upsert_job(
+        "9",
+        title="Senior Data Engineer",
+        company="Acme",
+        location="United States",
+        status="applied",
+        applied_at=now.isoformat(timespec="seconds"),
+    )
+    with store.connection(write=True) as conn:
+        conn.execute(
+            "UPDATE jobs SET seen_at = ? WHERE job_id = ?",
+            ((now - timedelta(days=2)).isoformat(timespec="seconds"), "9"),
+        )
+    payload = store.job_metrics(now=now)
+    assert payload["today"]["totals"]["applied"] == 1
+    assert payload["last_7_days"]["totals"]["applied"] == 1
+    store.close()

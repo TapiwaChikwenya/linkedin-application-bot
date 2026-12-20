@@ -1166,13 +1166,17 @@ class Store:
                 f"""
                 SELECT {expr} AS key,
                        COALESCE(NULLIF(TRIM(outcome), ''), 'seen') AS outcome,
-                       SUM(CASE WHEN seen_at >= ? THEN 1 ELSE 0 END) AS today_n,
+                       SUM(CASE
+                             WHEN seen_at >= ?
+                               OR (applied_at IS NOT NULL AND applied_at != '' AND applied_at >= ?)
+                             THEN 1 ELSE 0 END) AS today_n,
                        COUNT(*) AS week_n
                 FROM jobs
                 WHERE seen_at >= ?
+                   OR (applied_at IS NOT NULL AND applied_at != '' AND applied_at >= ?)
                 GROUP BY 1, 2
                 """,
-                (today_start, week_start),
+                (today_start, today_start, week_start, week_start),
             ).fetchall()
             today[field] = self._pivot_metric_rows(rows, "today_n")
             week[field] = self._pivot_metric_rows(rows, "week_n")
@@ -1180,13 +1184,17 @@ class Store:
         outcome_rows = self._conn.execute(
             """
             SELECT COALESCE(NULLIF(TRIM(outcome), ''), 'seen') AS key,
-                   SUM(CASE WHEN seen_at >= ? THEN 1 ELSE 0 END) AS today_n,
+                   SUM(CASE
+                         WHEN seen_at >= ?
+                           OR (applied_at IS NOT NULL AND applied_at != '' AND applied_at >= ?)
+                         THEN 1 ELSE 0 END) AS today_n,
                    COUNT(*) AS week_n
             FROM jobs
             WHERE seen_at >= ?
+               OR (applied_at IS NOT NULL AND applied_at != '' AND applied_at >= ?)
             GROUP BY 1
             """,
-            (today_start, week_start),
+            (today_start, today_start, week_start, week_start),
         ).fetchall()
         today["by_outcome"] = self._outcome_rows(outcome_rows, "today_n")
         week["by_outcome"] = self._outcome_rows(outcome_rows, "week_n")

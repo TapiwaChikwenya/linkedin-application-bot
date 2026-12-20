@@ -91,6 +91,17 @@ def review_question_is_answerable(question: str, store: Any, config_module: Any)
         return bool(str(getattr(config_module, "phone_number", "") or "").strip())
     if "city" in lowered or lowered == "location":
         return bool(str(getattr(config_module, "application_city", "") or "").strip())
+    from linkedin_easy_apply.facts import mapped_years_experience, mapped_yes_no_rules
+    from linkedin_easy_apply.inference import is_years_question, skill_years_for_question
+
+    if is_years_question(text):
+        years_map = mapped_years_experience(getattr(config_module, "years_experience", None))
+        if skill_years_for_question(text, years_map) is not None:
+            return True
+    normalized = " ".join(text.lower().replace("‑", "-").split())
+    for keywords, _answer in mapped_yes_no_rules(getattr(config_module, "yes_no_answers", [])):
+        if keywords and all(str(keyword).lower() in normalized for keyword in keywords):
+            return True
     return False
 
 
