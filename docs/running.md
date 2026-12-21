@@ -211,6 +211,8 @@ flowchart TD
 
 - A console code page that cannot encode a job title or the 🥵 result prefix used
   to skip `writeResults`. Result lines are written to the UTF-8 daily log first.
+- If today's `Applied Jobs DATA` file cannot be read, `writeResults` appends the
+  new line instead of rewriting the file from an empty read.
 - If the log directory cannot be created, the run continues and the console still
   prints.
 

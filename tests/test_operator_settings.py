@@ -54,6 +54,18 @@ def test_empty_schedule_is_manual_only():
     assert "manual" in status["reason"]
 
 
+def test_invalid_schedule_is_not_reported_as_an_open_window(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.set_setting("schedule_windows", "{not-json")
+    status = schedule_status(
+        store=store,
+        now=datetime(2026, 9, 18, 12, 0, tzinfo=timezone.utc),
+    )
+    assert status["enabled"] is False
+    assert status["active"] is False
+    assert status["reason"].startswith("invalid schedule:")
+
+
 def test_all_day_window_covers_local_calendar_day():
     windows = normalize_windows([{"days": [4], "start": "00:00", "end": "23:59"}])
     status = schedule_status(now=datetime(2026, 9, 18, 23, 30, tzinfo=timezone.utc), windows=windows)

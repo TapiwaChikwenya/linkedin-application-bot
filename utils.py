@@ -1,4 +1,4 @@
-import math,constants,config,re,sys,time
+import math,constants,config,os,re,sys,time
 from typing import List
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -145,28 +145,34 @@ def urlToKeywords(url: str) -> List[str]:
     return [keyword, location]
 
 def writeResults(text: str):
+    """Rewrite today's audit file. A failed read must not truncate prior lines."""
     timeStr = time.strftime("%Y%m%d")
-    fileName = "Applied Jobs DATA - " +timeStr + ".txt"
-    try:
-        with open("data/" +fileName, encoding="utf-8" ) as file:
-            lines = []
-            for line in file:
-                if "----" not in line:
-                    lines.append(line)
-                
-        with open("data/" +fileName, 'w' ,encoding="utf-8") as f:
-            f.write("---- Applied Jobs Data ---- created at: " +timeStr+ "\n" )
-            f.write("---- Number | Job Title | Company | Location | Work Place | Posted Date | Applications | Result "   +"\n" )
-            for line in lines: 
-                f.write(line)
-            f.write(text+ "\n")
-            
-    except:
-        with open("data/" +fileName, 'w', encoding="utf-8") as f:
-            f.write("---- Applied Jobs Data ---- created at: " +timeStr+ "\n" )
-            f.write("---- Number | Job Title | Company | Location | Work Place | Posted Date | Applications | Result "   +"\n" )
-
-            f.write(text+ "\n")
+    fileName = "Applied Jobs DATA - " + timeStr + ".txt"
+    os.makedirs("data", exist_ok=True)
+    path = os.path.join("data", fileName)
+    header = (
+        "---- Applied Jobs Data ---- created at: " + timeStr + "\n"
+        "---- Number | Job Title | Company | Location | Work Place | Posted Date | Applications | Result \n"
+    )
+    lines: List[str] = []
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as file:
+                for line in file:
+                    if "----" not in line:
+                        lines.append(line)
+        except (OSError, UnicodeDecodeError):
+            # Keep the existing bytes. Append the new line instead of rewriting
+            # the file from a failed read, which used to drop the day's history.
+            with open(path, "a", encoding="utf-8") as fallback:
+                fallback.write(text + "\n")
+            return
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as handle:
+        handle.write(header)
+        handle.writelines(lines)
+        handle.write(text + "\n")
+    os.replace(tmp_path, path)
 
 def printInfoMes(bot:str):
     prYellow("ℹ️ " +bot+ " is starting soon... ")
