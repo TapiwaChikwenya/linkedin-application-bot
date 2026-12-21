@@ -397,7 +397,7 @@ def schedule_status(
     except ValueError as exc:
         return {
             "enabled": False,
-            "active": True,
+            "active": False,
             "reason": "invalid schedule: " + str(exc),
             "windows": [],
             "timezone": str(current.tzname() or "local"),

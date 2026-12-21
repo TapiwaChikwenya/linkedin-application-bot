@@ -78,6 +78,10 @@ The legacy command remains supported:
 python linkedin.py
 ```
 
+`linkedin-easy-apply` and the dashboard worker load Settings overlays (model, resume, caps, schedule).
+`python linkedin.py` starts the browser workflow from `.env` and `config.py` and does not apply those
+SQLite overlays. Prefer the dashboard or `linkedin-easy-apply` for daily runs.
+
 Run only one instance at a time. Complete any CAPTCHA, multifactor authentication, or account-security
 prompt manually.
 
@@ -108,7 +112,8 @@ browser profile path in a committed file.
 
 Runtime artifacts are written under `data/`:
 
-- `Applied Jobs DATA - YYYYMMDD.txt` — local application audit log
+- `Applied Jobs DATA - YYYYMMDD.txt` — local application audit log. A failed read of today's
+  file appends the new line; it does not rewrite the file from an empty read.
 - `easy_apply_failure_JOB_ID.png` — screenshot at failure
 - `easy_apply_failure_JOB_ID.html` — application modal HTML
 - `easy_apply_page_JOB_ID.html` — full page HTML for selector diagnosis
@@ -158,6 +163,21 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
 ├── utils.py                  # URL, browser, and audit helpers
 └── pyproject.toml            # package and tool configuration
 ```
+
+## Features
+
+| Feature | What ships |
+|---|---|
+| Operator console | `Start-Dashboard.cmd` → `http://127.0.0.1:8787` |
+| Start / Stop / Login | Dashboard starts Ollama then the worker; Login uses the Firefox profile |
+| Settings | Model, resume PDF, run/day caps, local-timezone windows |
+| Questions | Capture, seed, approve; approved rows become RAG memory |
+| Job fit | Local Llama sidecar scores fit; it does not invent essays |
+| Caps | Default 12 applies per run and 25 per **local** calendar day |
+| Audit | SQLite history, daily text log, failure screenshots and HTML |
+| Metrics | `GET /api/metrics` and Live charts |
+| Schedule | Empty windows mean manual Start only. Corrupt schedule JSON is treated as closed, not open |
+| Safety | No CAPTCHA, MFA, or submission-limit bypass |
 
 ## Known limitations
 
