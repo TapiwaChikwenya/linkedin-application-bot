@@ -171,13 +171,6 @@ def writeResults(text: str):
 def printInfoMes(bot:str):
     prYellow("ℹ️ " +bot+ " is starting soon... ")
 
-def donate(self):
-    prYellow('If you like the project, please support me so that i can make more such projects, thanks!')
-    try:
-        self.driver.get('https://commerce.coinbase.com/checkout/576ee011-ba40-47d5-9672-ef7ad29b1e6c')
-    except Exception as e:
-        prRed("Error in donate: " +str(e))
-
 class LinkedinUrlGenerate:
     def generateUrlLinks(self):
         path = []

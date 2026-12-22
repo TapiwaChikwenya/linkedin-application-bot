@@ -62,7 +62,7 @@ Then click **Start run**. Close the dashboard window to stop the console (the wo
 
 The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
 
-The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM.
+The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. If LinkedIn already filled a text field with a different value, the worker replaces it with the approved or mapped answer. A matching pre-filled value is left alone. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM. The run stays in the LinkedIn session when it finishes.
 
 The package command still works after the virtual environment is activated:
 
@@ -158,6 +158,26 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
 ├── utils.py                  # URL, browser, and audit helpers
 └── pyproject.toml            # package and tool configuration
 ```
+
+## Features
+
+| Feature | Where |
+|---|---|
+| Operator console on `127.0.0.1:8787` | `Start-Dashboard.cmd` |
+| Start / stop worker, login, stop Ollama | Dashboard |
+| Settings: model, resume PDF, caps, local-timezone windows | Dashboard **Settings** |
+| Question review, seed generation, classify pending | Dashboard **Questions** |
+| Live status, applications, diagnostics, metrics | Dashboard + `GET /api/metrics` |
+| Firefox profile or Chrome credentials | `.env` |
+| Human pacing, 12 applies per run, 25 per local day | defaults; LinkedIn publishes no numeric daily Easy Apply cap |
+| SQLite answers, job history, RAG memory | `data/assistant.sqlite` |
+| Audit log, failure screenshots and HTML | `data/` (gitignored) |
+| Local Llama sidecar for leftover short fields | [docs/llm.md](docs/llm.md) |
+| Offline regression suite | `python -m pytest tests -q` |
+
+LinkedIn prohibits unauthorized automation of its site. This project does not
+bypass CAPTCHA, MFA, or platform limits. Caps stay at 12 per run and 25 per
+local day.
 
 ## Known limitations
 

@@ -541,7 +541,6 @@ class Linkedin:
         
         if getattr(self, "_resume_after_job_id", "") and not getattr(self, "_resume_reached", True):
             self.observe("Resume job was not in this search: " + self._resume_after_job_id)
-        utils.donate(self)
 
     def getJobProperties(self, count):
         def first_text(selectors):
@@ -2165,8 +2164,8 @@ class Linkedin:
                 return True
             if kind in {"text", "textarea", "tel", "email", "number", "date"} or shape == "date":
                 current = (element.get_attribute("value") or "").strip()
-                if current:
-                    return False
+                if current == raw:
+                    return True
                 element.click()
                 element.send_keys(Keys.CONTROL, "a")
                 self.type_human(element, raw)
