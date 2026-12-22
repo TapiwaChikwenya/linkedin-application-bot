@@ -621,3 +621,58 @@ def test_date_and_month_year_use_grounded_values_or_abort(monkeypatch):
     monkeypatch.setattr(config, "LinkedInProfileURL", "", raising=False)
     assert bot.mapped_value_for_field(blank_url) == ""
     assert unanswered_required_reason([blank_url]) == "Unanswered required question: LinkedIn"
+
+
+def test_fill_control_replaces_a_stale_prefilled_text_value(monkeypatch):
+    import linkedin as linkedin_module
+
+    monkeypatch.setattr(linkedin_module, "sleep_human", lambda *_args, **_kwargs: 0)
+
+    class TextElement:
+        def __init__(self, value):
+            self.value = value
+            self.keys = []
+
+        def get_attribute(self, name):
+            if name == "value":
+                return self.value
+            return ""
+
+        def click(self):
+            return None
+
+        def send_keys(self, *args):
+            self.keys.append(args)
+            typed = "".join(part for part in args if isinstance(part, str))
+            if typed:
+                self.value = typed
+
+    bot = Linkedin.__new__(Linkedin)
+    bot.type_human = lambda element, raw: element.send_keys(raw)
+    bot.pace = lambda: "human"
+    stale = TextElement("old-phone")
+    field = {"question": "Phone", "kind": "tel", "required": True, "_element": stale}
+    assert bot.fill_control(field, "5551234567") is True
+    typed = "".join(
+        part
+        for key in stale.keys
+        for part in key
+        if isinstance(part, str)
+    )
+    assert "5551234567" in typed
+
+    matching = TextElement("5551234567")
+    field["_element"] = matching
+    assert bot.fill_control(field, "5551234567") is True
+    assert matching.keys == []
+
+
+def test_run_does_not_open_an_external_donate_page():
+    import inspect
+
+    import linkedin as linkedin_module
+    import utils
+
+    source = inspect.getsource(linkedin_module.Linkedin.linkJobApply)
+    assert "donate" not in source
+    assert not hasattr(utils, "donate")
