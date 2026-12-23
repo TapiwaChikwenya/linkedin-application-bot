@@ -52,7 +52,8 @@ Outputs: `data/assistant.sqlite`, reused `data/easy_apply_*` and `data/job_load_
 - FastAPI, Uvicorn, Jinja2
 - Existing `.venv`, Firefox profile, and worker CLI
 - Local Ollama (`ollama serve` / `llama3.2`). Start run launches it when missing.
-  Leaving Ollama running uses RAM (often 2GB+ for `llama3.2`) so later starts stay warm.
+  A completed worker run stops Ollama so the model does not stay resident after
+  the apply loop. **Stop Ollama** is still available while a sidecar is running.
   Install Ollama itself once from https://ollama.com/download.
 
 ## Functional flow

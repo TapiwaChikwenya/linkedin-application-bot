@@ -41,6 +41,12 @@ def test_match_option_yes_no():
     assert match_option("no", ["Yes", "No, I do not"]) == "No, I do not"
 
 
+def test_match_option_no_does_not_select_not_applicable():
+    assert match_option("No", ["Yes", "Not applicable"]) == ""
+    assert match_option("no", ["None of the above", "No"]) == "No"
+    assert match_option("no", ["Not applicable", "None of the above"]) == ""
+
+
 def test_llm_mode_and_status_when_disabled(monkeypatch):
     monkeypatch.setenv("LINKEDIN_LLM", "off")
 
