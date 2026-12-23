@@ -33,8 +33,7 @@ Outputs: live console logs, `data/` audit files, `data/application_quota.json`, 
 - Firefox with `FIREFOX_PROFILE_PATH`
 - LinkedIn session already saved in that profile
 - Optional local Ollama. Dashboard Start run launches it when `LINKEDIN_LLM` is not `off`.
-  That keeps `llama3.2` in RAM (often 2GB+) until you Stop Ollama. `Start-Ollama.cmd` is only
-  a manual fallback.
+  A completed worker run stops Ollama. `Start-Ollama.cmd` is only a manual fallback.
 
 ## Functional flow
 

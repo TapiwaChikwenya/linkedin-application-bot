@@ -596,6 +596,28 @@ def unanswered_fields(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return pending
 
 
+def _contains_phrase(haystack: str, needle: str) -> bool:
+    """True when needle appears as a whole word or phrase, not inside another word."""
+    if not needle:
+        return False
+    pattern = r"(?<!\w)" + re.escape(needle) + r"(?!\w)"
+    return re.search(pattern, haystack) is not None
+
+
+def _yes_no_option_matches(wanted: str, option: str) -> bool:
+    """Accept Yes/No labels that start with the answer, not longer words.
+
+    ``No`` must match ``No, I do not`` and must not match ``Not applicable``
+    or ``None of the above``.
+    """
+    lowered = option.lower()
+    if lowered == wanted:
+        return True
+    return lowered.startswith(wanted + " ") or lowered.startswith(wanted + ",") or lowered.startswith(
+        wanted + "."
+    )
+
+
 def match_option(value: str, options: list[str]) -> str:
     wanted = " ".join((value or "").split()).lower()
     cleaned = [str(item).strip() for item in options if str(item).strip()]
@@ -605,10 +627,11 @@ def match_option(value: str, options: list[str]) -> str:
         if option.lower() == wanted:
             return option
     for option in cleaned:
-        if wanted in option.lower() or option.lower() in wanted:
+        option_text = option.lower()
+        if _contains_phrase(option_text, wanted) or _contains_phrase(wanted, option_text):
             return option
     if wanted in {"yes", "no"}:
         for option in cleaned:
-            if option.lower().startswith(wanted):
+            if _yes_no_option_matches(wanted, option):
                 return option
     return ""
