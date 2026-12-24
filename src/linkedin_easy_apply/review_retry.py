@@ -89,6 +89,15 @@ def review_question_is_answerable(question: str, store: Any, config_module: Any)
         return bool(str(getattr(config_module, "LinkedInProfileURL", "") or "").strip())
     if "phone" in lowered:
         return bool(str(getattr(config_module, "phone_number", "") or "").strip())
+    email_label = lowered.strip(" ?*.:")
+    if email_label in {"email", "email address", "e-mail", "e-mail address"}:
+        return bool(
+            str(
+                getattr(config_module, "email", "")
+                or getattr(config_module, "Email", "")
+                or ""
+            ).strip()
+        )
     if "city" in lowered or lowered == "location":
         return bool(str(getattr(config_module, "application_city", "") or "").strip())
     return False

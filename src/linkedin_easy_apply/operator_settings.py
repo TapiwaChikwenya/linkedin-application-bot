@@ -113,7 +113,7 @@ def _positive_int(value: Any) -> int | None:
         number = int(value)
     except (TypeError, ValueError):
         return None
-    if number < 0:
+    if number < 1:
         return None
     return min(number, MAX_CAP)
 

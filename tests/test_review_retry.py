@@ -52,3 +52,15 @@ def test_month_retry_waits_for_work_history(tmp_path, monkeypatch):
         '[{"company":"Example","title":"Engineer","start_month":"March","start_year":"2019","current":true}]',
     )
     assert [item["job_id"] for item in retryable_jobs(store, config)] == ["4482925672"]
+
+
+def test_email_retry_uses_configured_email(tmp_path, monkeypatch):
+    import config
+    from linkedin_easy_apply.review_retry import review_question_is_answerable
+
+    monkeypatch.setattr(config, "email", "you@example.com")
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    assert review_question_is_answerable("Email address", store, config) is True
+    monkeypatch.setattr(config, "email", "")
+    monkeypatch.setattr(config, "Email", "")
+    assert review_question_is_answerable("Email address", store, config) is False

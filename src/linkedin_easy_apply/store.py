@@ -470,6 +470,8 @@ def status_from_result(result: str) -> str:
         return "skipped_fit"
     if "unanswered required" in text:
         return "needs_review"
+    if "ollama request failed" in text or "leaving this application for review" in text:
+        return "needs_review"
     if "already applied" in text or "easy apply unavailable" in text:
         return "already_applied"
     if "couldn't apply" in text or "couldnt apply" in text:
@@ -710,6 +712,17 @@ class Store:
             metrics_json=metrics_json,
         )
         if existing:
+            # A later skip/fail/seen write must not erase a confirmed apply.
+            prior_status = str(existing["status"] or "")
+            if prior_status == "applied" and status != "applied":
+                status = "applied"
+                reason = existing["reason"] or reason
+            elif prior_status == "already_applied" and status not in {
+                "applied",
+                "already_applied",
+            }:
+                status = "already_applied"
+                reason = existing["reason"] or reason
             self._conn.execute(
                 """
                 UPDATE jobs SET

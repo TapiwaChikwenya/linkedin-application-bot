@@ -25,7 +25,7 @@ def test_corrupt_quota_file_exhausts_the_daily_cap(tmp_path):
 def test_non_numeric_count_exhausts_the_daily_cap(tmp_path):
     path = tmp_path / "quota.json"
     today = load_quota(str(tmp_path / "missing.json"))["date"]
-    path.write_text('{"date": "%s", "count": "lots"}' % today, encoding="utf-8")
+    path.write_text(f'{{"date": "{today}", "count": "lots"}}', encoding="utf-8")
     assert applications_today(str(path)) == int(resolve_application_caps()["max_per_day"])
 
 

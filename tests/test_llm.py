@@ -280,6 +280,22 @@ def test_mapped_value_uses_years_and_yes_no(monkeypatch):
     }) == ""
 
 
+def test_mapped_value_fills_configured_email(monkeypatch):
+    import config
+    from linkedin import Linkedin
+
+    monkeypatch.setattr(config, "email", "you@example.com")
+    bot = Linkedin.__new__(Linkedin)
+    assert bot.mapped_value_for_field({
+        "question": "Email address",
+        "kind": "email",
+    }) == "you@example.com"
+    assert bot.mapped_value_for_field({
+        "question": "Email",
+        "kind": "text",
+    }) == "you@example.com"
+
+
 def test_fill_llm_fields_applies_only_still_unanswered_dynamic_fields(monkeypatch):
     from linkedin import Linkedin
     from linkedin_easy_apply import facts, llm
@@ -329,6 +345,44 @@ def test_fill_llm_fields_applies_only_still_unanswered_dynamic_fields(monkeypatc
         "Built Airflow DAGs for 6 years.",
     )]
     assert fields[1]["_answered"] is True
+
+
+def test_fill_llm_fields_does_not_attach_a_short_label_to_two_questions(monkeypatch):
+    from linkedin import Linkedin
+    from linkedin_easy_apply import facts, llm
+
+    filled = []
+
+    monkeypatch.setattr(llm, "status", lambda: {"ready": True, "model": "llama3.2"})
+    monkeypatch.setattr(
+        llm,
+        "answer_unanswered",
+        lambda *args, **kwargs: [{"question": "City", "value": "Dallas"}],
+    )
+    monkeypatch.setattr(
+        facts,
+        "applicant_facts",
+        lambda *args, **kwargs: {"summary": "Engineer"},
+    )
+
+    bot = Linkedin.__new__(Linkedin)
+    bot.fill_control = lambda field, value: filled.append((field["question"], value)) or True
+    fields = [
+        {
+            "question": "City of residence",
+            "kind": "text",
+            "value": "",
+            "_element": object(),
+        },
+        {
+            "question": "City where you will work",
+            "kind": "text",
+            "value": "",
+            "_element": object(),
+        },
+    ]
+    bot.fill_llm_fields(fields, "Application form")
+    assert filled == []
 
 
 def test_build_prompt_contains_approved_answers_and_source_ids():

@@ -2228,6 +2228,16 @@ class Linkedin:
             return temporal
         if kind in {"tel"} or "phone" in question_l:
             return str(getattr(config, "phone_number", "") or "")
+        email_label = question_l.strip(" ?*.:")
+        if kind == "email" or email_label in {
+            "email",
+            "email address",
+            "e-mail",
+            "e-mail address",
+        }:
+            return str(
+                getattr(config, "email", "") or getattr(config, "Email", "") or ""
+            )
         linkedin_label = question_l.strip(" ?*.:")
         if (
             kind in {"text", "textarea"}
@@ -2358,12 +2368,21 @@ class Linkedin:
             target = None
             target_index = None
             needle = " ".join(question.lower().split())
+            exact_matches = []
+            partial_matches = []
             for index, field in enumerate(askable):
                 hay = " ".join(str(field.get("question") or "").lower().split())
-                if hay and (needle == hay or needle in hay or hay in needle):
-                    target = field
-                    target_index = index
-                    break
+                if not hay:
+                    continue
+                if needle == hay:
+                    exact_matches.append((index, field))
+                elif needle in hay or hay in needle:
+                    partial_matches.append((index, field))
+            chosen = exact_matches[0] if exact_matches else (
+                partial_matches[0] if len(partial_matches) == 1 else None
+            )
+            if chosen:
+                target_index, target = chosen
             if target:
                 target["_llm_value"] = item.get("value") or ""
             if target and self.fill_control(target, item.get("value") or ""):
