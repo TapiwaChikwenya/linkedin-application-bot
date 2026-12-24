@@ -9,6 +9,24 @@ answers, explicit Yes/No screening mappings, application audit logs, and failure
 > LinkedIn may limit or restrict automated activity. You are responsible for complying with platform
 > terms, applicable law, and employer requirements.
 
+## Features
+
+- Operator console at `http://127.0.0.1:8787` (`Start-Dashboard.cmd`)
+- Start run, Stop, Login, and Stop Ollama from the console
+- Firefox profile reuse or Chrome credentials
+- Contact fields filled from config, including email, phone, city, and LinkedIn URL
+- Truthful years-of-experience and Yes/No maps from `config.py`
+- Approved SQLite answers first, then bootstrap maps, then local Ollama leftovers
+- Easy Apply caps: **12 per run** and **25 per local calendar day**
+- Optional local-timezone schedule windows
+- Work history for month/year questions
+- Job-fit scoring and search filters
+- Application audit log, screenshots, and HTML diagnostics under `data/`
+- Live, Applications, Questions, Settings, Models, and Diagnostics pages
+- Operator metrics at `GET /api/metrics`
+- Needs-review retry after the missing answer is approved or configured
+- Confirmed applies stay `applied` if a later scan tries to overwrite them
+
 ## Requirements
 
 - Python 3.10–3.12
@@ -62,7 +80,7 @@ Then click **Start run**. Close the dashboard window to stop the console (the wo
 
 The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
 
-The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM.
+The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Configured email, phone, city, and LinkedIn URL fill matching contact fields without waiting for the model. If Ollama fails mid-form, the job is stored as `needs_review` so it can be retried. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM. After a run, use **Stop Ollama** if you want that RAM back.
 
 The package command still works after the virtual environment is activated:
 

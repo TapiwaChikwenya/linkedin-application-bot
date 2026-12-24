@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from linkedin_easy_apply.operator_settings import (
     normalize_windows,
+    resolve_application_caps,
     schedule_status,
 )
 from linkedin_easy_apply.quota import record_application, remaining_applications
@@ -16,6 +17,15 @@ def test_remaining_applications_uses_operator_override(tmp_path):
     quota_path = tmp_path / "quota.json"
     record_application(str(quota_path))
     assert remaining_applications(0, 12, 25, path=str(quota_path), store=store) == 3
+
+
+def test_zero_operator_caps_fall_back_to_defaults(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.set_setting("max_applications_per_day", "0")
+    store.set_setting("max_applications_per_run", "0")
+    caps = resolve_application_caps(store=store, fallback_run=12, fallback_day=25)
+    assert caps["max_per_run"] == 12
+    assert caps["max_per_day"] == 25
 
 
 def test_schedule_window_includes_weekday_noon():

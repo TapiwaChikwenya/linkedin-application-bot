@@ -123,14 +123,20 @@ def register_operator_routes(
                 else body.get("day_cap", body.get("max_per_day"))
             )
             if day_value is not None and day_value != "":
-                store.set_setting(SETTING_DAY_CAP, str(int(day_value)))
+                day_cap = int(day_value)
+                if day_cap < 1:
+                    raise ValueError("Daily application cap must be at least 1")
+                store.set_setting(SETTING_DAY_CAP, str(day_cap))
             run_value = (
                 body.get("max_applications_per_run")
                 if "max_applications_per_run" in body
                 else body.get("run_cap", body.get("max_per_run"))
             )
             if run_value is not None and run_value != "":
-                store.set_setting(SETTING_RUN_CAP, str(int(run_value)))
+                run_cap = int(run_value)
+                if run_cap < 1:
+                    raise ValueError("Run application cap must be at least 1")
+                store.set_setting(SETTING_RUN_CAP, str(run_cap))
             if "applicant_summary" in body:
                 store.set_setting(
                     SETTING_SUMMARY,

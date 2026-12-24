@@ -29,6 +29,9 @@ def test_status_from_result():
     assert status_from_result("Skipped before open: intern. Job: https://www.linkedin.com/jobs/view/1") == "skipped_filter"
     assert status_from_result("Skipped before open: already applied. Job: https://x") == "already_applied"
     assert status_from_result("Skipped before open: no Easy Apply. Job: https://x") == "failed"
+    assert status_from_result(
+        "* Skipped: Ollama request failed; leaving this application for review"
+    ) == "needs_review"
 
 
 def test_store_round_trip(tmp_path):
@@ -64,6 +67,21 @@ def test_store_round_trip(tmp_path):
     assert store.count_jobs(run_id, "applied") == 1
     store.finish_run(run_id, "completed")
     assert store.current_run()["status"] == "completed"
+    store.close()
+
+
+def test_upsert_does_not_downgrade_an_applied_job(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.upsert_job("1", title="Data Engineer", status="applied", reason="applied")
+    store.upsert_job("1", status="failed", reason="later skip")
+    stored = store.get_job("1")
+    assert stored is not None
+    assert stored["status"] == "applied"
+    store.upsert_job("2", status="already_applied", reason="card said applied")
+    store.upsert_job("2", status="seen", reason="rescanned")
+    again = store.get_job("2")
+    assert again is not None
+    assert again["status"] == "already_applied"
     store.close()
 
 
