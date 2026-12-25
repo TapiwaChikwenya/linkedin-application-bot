@@ -58,8 +58,8 @@ def prYellow(prt):
 def getUrlDataFile():
     urlData = ""
     try:
-        file = open('data/urlData.txt', 'r')
-        urlData = file.readlines()
+        with open("data/urlData.txt", "r", encoding="utf-8") as file:
+            urlData = file.readlines()
     except FileNotFoundError:
         text = "FileNotFound:urlData.txt file is not found. Please run ./data folder exists and check config.py values of yours. Then run the bot again"
         prRed(text)
@@ -74,6 +74,8 @@ def jobsToPages(numOfJobs: str) -> int:
     """
     text = (numOfJobs or "").strip()
     if " " not in text:
+        if not text.isdigit():
+            raise ValueError(numOfJobs)
         return int(text)
 
     token = text.split(" ", 1)[0].replace(",", "")

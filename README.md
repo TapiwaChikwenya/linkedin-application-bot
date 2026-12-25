@@ -43,12 +43,31 @@ The easiest way to run it on Windows is to double-click **one** shortcut:
 From the console:
 
 - **Start run** starts Ollama (serves and pulls `llama3.2` if missing) then the Easy Apply worker.
-- **Stop** stops the worker only.
+- **Stop** stops the worker **and** the Ollama process this dashboard started.
 - **Login** opens the bot Firefox profile at LinkedIn login (same flow as `--login`). Sign in, confirm the feed, close Firefox, then Start run.
-- **Stop Ollama** stops the `ollama serve` process this dashboard started.
-- **Questions** reviews captured and generated prompts. Email is a text/email input (never a select of `[email]`); refresh the page so live SQLite backfill can rewrite old rows. **Generate seed questions** inserts pending-only rows (never auto-approved).
-- **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, and optional local-timezone run windows.
-- Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). See [docs/metrics.md](docs/metrics.md).
+- **Stop Ollama** stops the `ollama serve` process this dashboard started without touching a later worker start.
+- **Questions** reviews captured and generated prompts. Email is a text/email input (never a select of `[email]`); refresh the page so live SQLite backfill can rewrite old rows. **Generate seed questions** inserts pending-only rows (never auto-approved). Classify-pending runs on page load.
+- **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, optional local-timezone run windows, applicant summary, work history, and earliest start date.
+- **Models** chats with the selected Ollama model and can attach a resume excerpt.
+- Live / Applications / Diagnostics cover status, history, screenshots, review-retry counts, and operator metrics (`GET /api/metrics`). See [docs/metrics.md](docs/metrics.md).
+- Keyboard shortcuts on Live: `s` start, `x` stop, `a` applications.
+
+## Shipped operator features
+
+| Feature | Where it lives |
+|---|---|
+| Local dashboard on `127.0.0.1:8787` | `Start-Dashboard.cmd` |
+| SQLite application store, with text-log import on boot | `src/linkedin_easy_apply/store.py` |
+| Caps: 12 applies per run, 25 per **local** calendar day | `.env`, `config.py`, Settings overlay |
+| Human pacing and optional local-timezone schedule windows | Settings, `docs/running.md` |
+| Job-fit gate (`skipped_fit`) and `needs_review` retry queue | worker + `docs/architecture.md` |
+| Search-card pre-filters and semantic result cards | `linkedin.py`, `job_card.py` |
+| Crash resume cursor for an interrupted run | `LINKEDIN_RESUME_AFTER_JOB_ID` / store resume id |
+| Approved answers, seed questions, standing RAG memory | Questions page, `docs/llm.md` |
+| Same-origin checks on dashboard mutations | `require_same_origin` — missing Origin and Referer is rejected |
+| CLI `--check`, `--login`, `--dashboard` | `linkedin-easy-apply` |
+
+`python linkedin.py` remains a compatibility entry point. Dashboard Settings overlays apply on the `linkedin-easy-apply` path.
 
 You do **not** need `Start-Bot.cmd`, `Start-Ollama.cmd`, or `Login-LinkedIn.cmd` once the dashboard is open. Those files remain as optional fallbacks (headless worker, a manual `ollama pull`, or login from Explorer).
 

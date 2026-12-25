@@ -186,14 +186,17 @@ def require_same_origin(request: Request) -> None:
     referer = request.headers.get("referer") or ""
     host = request.headers.get("host") or ""
     if not host:
-        return
-    allowed = {f"http://{host}", f"https://{host}"}
-    if origin and origin not in allowed:
         raise HTTPException(status_code=403, detail="Cross-origin form rejected")
-    if not origin and referer and not any(
+    allowed = {f"http://{host}", f"https://{host}"}
+    if origin:
+        if origin not in allowed:
+            raise HTTPException(status_code=403, detail="Cross-origin form rejected")
+        return
+    if referer and any(
         referer == base or referer.startswith(base + "/") for base in allowed
     ):
-        raise HTTPException(status_code=403, detail="Cross-origin form rejected")
+        return
+    raise HTTPException(status_code=403, detail="Cross-origin form rejected")
 
 
 async def mutation_payload(request: Request) -> dict[str, Any]:
