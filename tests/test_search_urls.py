@@ -18,6 +18,10 @@ def test_jobs_to_pages_accepts_semantic_result_labels():
     assert jobsToPages("3") == 3
     with pytest.raises(ValueError):
         jobsToPages("unknown")
+    with pytest.raises(ValueError):
+        jobsToPages("")
+    with pytest.raises(ValueError):
+        jobsToPages("n/a")
 
 
 def test_phrase_query_quotes_multi_word_keywords():

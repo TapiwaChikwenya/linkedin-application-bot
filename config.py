@@ -251,10 +251,10 @@ GlobalLogicRemoteWork = ["yes"]
 # Optional! Keyword:["javascript", "react", "angular", ""]
 GlobalLogicKeyword = ["react"]
 # Global Logic Job apply settinngs
-FirstName = os.getenv("APPLICANT_FIRST_NAME", "Tapiwa")
-LastName = os.getenv("APPLICANT_LAST_NAME", "Chikwenya")
+FirstName = os.getenv("APPLICANT_FIRST_NAME", "")
+LastName = os.getenv("APPLICANT_LAST_NAME", "")
 Email = os.getenv("LINKEDIN_EMAIL", "")
-LinkedInProfileURL = os.getenv("LINKEDIN_PROFILE_URL", "https://www.linkedin.com/in/tapiwa-chikwenya")
+LinkedInProfileURL = os.getenv("LINKEDIN_PROFILE_URL", "")
 Phone = os.getenv("LINKEDIN_PHONE_NUMBER", "") #OPTIONAL
 Location = os.getenv("LINKEDIN_APPLICATION_CITY", "") #OPTIONAL
 HowDidYouHeard = "" #OPTIONAL

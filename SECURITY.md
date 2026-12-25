@@ -21,5 +21,6 @@ to zero, because that would let the run continue past the cap.
 
 LinkedIn's own help pages prohibit third-party software that automates activity on the site.
 This repository does not add stealth, challenge bypasses, or higher apply throughput. Operator
-controls (start, stop, Ollama stop, resume delete) reject cross-origin browser requests so a
-page on another site cannot drive the local console.
+controls (start, stop, Ollama stop, resume delete) reject requests whose Origin
+or Referer is missing or does not match the console host, so a page on another
+site cannot drive the local console.

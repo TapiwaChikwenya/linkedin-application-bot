@@ -111,7 +111,8 @@ def _harness(tmp_path, ollama=None):
     worker = WorkerManager(store, str(tmp_path))
     sidecar = ollama if ollama is not None else StubOllama()
     client = TestClient(
-        create_app(store=store, worker=worker, ollama=sidecar, data_dir=str(data_dir))
+        create_app(store=store, worker=worker, ollama=sidecar, data_dir=str(data_dir)),
+        headers={"Origin": "http://testserver"},
     )
     return client, store, worker, sidecar, data_dir
 

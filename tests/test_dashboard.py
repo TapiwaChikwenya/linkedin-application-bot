@@ -53,7 +53,8 @@ def _harness(tmp_path, ollama=None):
     worker = WorkerManager(store, str(tmp_path))
     sidecar = ollama if ollama is not None else StubOllama()
     client = TestClient(
-        create_app(store=store, worker=worker, ollama=sidecar, data_dir=str(tmp_path))
+        create_app(store=store, worker=worker, ollama=sidecar, data_dir=str(tmp_path)),
+        headers={"Origin": "http://testserver"},
     )
     return client, store, worker, sidecar
 
@@ -1243,6 +1244,22 @@ def test_run_controls_reject_cross_origin(tmp_path):
     assert client.post("/api/run/stop", headers=headers).status_code == 403
     assert client.post("/api/ollama/stop", headers=headers).status_code == 403
     assert client.delete("/api/resumes/anything.pdf", headers=headers).status_code == 403
+
+
+def test_mutations_reject_missing_origin_and_referer(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    worker = WorkerManager(store, str(tmp_path))
+    client = TestClient(
+        create_app(store=store, worker=worker, ollama=StubOllama(), data_dir=str(tmp_path))
+    )
+    assert client.post("/api/run/start").status_code == 403
+    assert client.post("/api/run/stop").status_code == 403
+    assert client.post("/api/settings", json={}).status_code == 403
+    allowed = TestClient(
+        create_app(store=store, worker=worker, ollama=StubOllama(), data_dir=str(tmp_path)),
+        headers={"Referer": "http://testserver/"},
+    )
+    assert allowed.post("/api/run/stop").status_code == 200
 
 
 def test_start_combines_venv_and_ollama_errors(tmp_path, monkeypatch):
