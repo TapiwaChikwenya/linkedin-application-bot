@@ -52,3 +52,29 @@ def test_month_retry_waits_for_work_history(tmp_path, monkeypatch):
         '[{"company":"Example","title":"Engineer","start_month":"March","start_year":"2019","current":true}]',
     )
     assert [item["job_id"] for item in retryable_jobs(store, config)] == ["4482925672"]
+
+
+def test_retry_scans_past_the_first_page(tmp_path, monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "LinkedInProfileURL", "", raising=False)
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.upsert_job(
+        "job-ready",
+        title="Engineer",
+        company="Example",
+        status="needs_review",
+        reason="Unanswered required question: LinkedIn",
+    )
+    for index in range(30):
+        store.upsert_job(
+            f"job-{index}",
+            title="Engineer",
+            company="Example",
+            status="needs_review",
+            reason="Unanswered required question: Favorite color?",
+        )
+    row = store.upsert_question(raw_question="LinkedIn", field_kind="text", job_id="job-ready")
+    store.approve_question(row["id"], "https://www.linkedin.com/in/example")
+    ready = retryable_jobs(store, config, limit=25)
+    assert [item["job_id"] for item in ready] == ["job-ready"]

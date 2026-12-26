@@ -101,17 +101,32 @@ def retryable_jobs(store: Any, config_module: Any, limit: int = 25) -> list[dict
     lister = getattr(store, "list_jobs", None)
     if not callable(lister):
         return []
+    page_size = 50
+    scan_cap = 500
+    ready: list[dict[str, Any]] = []
+    offset = 0
     try:
-        rows = lister(status="needs_review", limit=max(1, int(limit))) or []
+        while offset < scan_cap and len(ready) < max(1, int(limit)):
+            try:
+                rows = lister(status="needs_review", limit=page_size, offset=offset) or []
+            except TypeError:
+                rows = lister(status="needs_review", limit=page_size) or []
+                offset = scan_cap
+            if not rows:
+                break
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                if not str(row.get("job_id") or "").strip():
+                    continue
+                question = question_from_review_reason(str(row.get("reason") or ""))
+                if review_question_is_answerable(question, store, config_module):
+                    ready.append(row)
+                    if len(ready) >= max(1, int(limit)):
+                        break
+            if len(rows) < page_size:
+                break
+            offset += page_size
     except (OSError, TypeError, ValueError):
         return []
-    ready: list[dict[str, Any]] = []
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        if not str(row.get("job_id") or "").strip():
-            continue
-        question = question_from_review_reason(str(row.get("reason") or ""))
-        if review_question_is_answerable(question, store, config_module):
-            ready.append(row)
     return ready

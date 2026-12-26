@@ -4,6 +4,21 @@ A configurable Selenium assistant for reviewing and completing LinkedIn Easy App
 Firefox and Chrome, authenticated Firefox profiles, contact-field completion, truthful experience
 answers, explicit Yes/No screening mappings, application audit logs, and failure diagnostics.
 
+## Features
+
+- Local operator console at `http://127.0.0.1:8787` (`Start-Dashboard.cmd`)
+- **Start run** starts Ollama (`llama3.2` if missing) and the Easy Apply worker
+- **Stop** stops the worker; **Stop Ollama** stops the local Ollama process
+- **Login** opens the bot Firefox profile at LinkedIn login
+- Live status, application history, diagnostics, screenshots, and `GET /api/metrics`
+- Questions review with SQLite RAG memory; seed generation inserts pending rows only
+- Settings overlay for model, resume PDF, caps, local-timezone windows, and work history
+- Caps stay at 12 applies per run and 25 per **local** calendar day
+- Application search treats `%` and `_` as literal characters
+- `needs_review` jobs count as skipped in operator metrics
+- Review retry scans past the first page of `needs_review` rows
+- Dashboard mutations reject a missing `Host` header and cross-origin Origin values
+
 > **Responsible use:** Review your answers and target roles that match your qualifications. This project
 > does not bypass CAPTCHA, multifactor authentication, security checks, or LinkedIn submission limits.
 > LinkedIn may limit or restrict automated activity. You are responsible for complying with platform
@@ -48,7 +63,7 @@ From the console:
 - **Stop Ollama** stops the `ollama serve` process this dashboard started.
 - **Questions** reviews captured and generated prompts. Email is a text/email input (never a select of `[email]`); refresh the page so live SQLite backfill can rewrite old rows. **Generate seed questions** inserts pending-only rows (never auto-approved).
 - **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, and optional local-timezone run windows.
-- Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). See [docs/metrics.md](docs/metrics.md).
+- Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). Application search is a literal substring match. `needs_review` counts as skipped. See [docs/metrics.md](docs/metrics.md).
 
 You do **not** need `Start-Bot.cmd`, `Start-Ollama.cmd`, or `Login-LinkedIn.cmd` once the dashboard is open. Those files remain as optional fallbacks (headless worker, a manual `ollama pull`, or login from Explorer).
 

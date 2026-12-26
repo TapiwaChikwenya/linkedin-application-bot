@@ -68,6 +68,7 @@ def test_outcome_from_status_groups_skips():
     assert outcome_from_status("skipped_fit") == "skipped"
     assert outcome_from_status("already_applied") == "skipped"
     assert outcome_from_status("page_timeout") == "skipped"
+    assert outcome_from_status("needs_review") == "skipped"
     assert outcome_from_status("failed") == "failed"
     assert outcome_from_status("seen") == "seen"
 

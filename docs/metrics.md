@@ -27,7 +27,7 @@ LinkedIn's official industry API.
 |---|---|
 | Search card title, company, location | Classify and persist skips before click |
 | Job page title, company, location, description snippet | Enrich after the page is already open |
-| Job status | Map to outcome `applied` / `skipped` / `failed` / `seen` |
+| Job status | Map to outcome `applied` / `skipped` / `failed` / `seen`. `needs_review` is skipped. |
 | Optional Ollama JSON | Fill `other` only when the page is already open |
 
 Outputs: one `jobs` row per LinkedIn job id, skip-event JSON, and:

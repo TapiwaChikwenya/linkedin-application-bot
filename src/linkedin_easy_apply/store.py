@@ -424,6 +424,16 @@ def question_origin(source: str, provenance: str = "") -> str:
     return "linkedin"
 
 
+def _escape_like(value: str) -> str:
+    """Treat operator search text as a literal substring, not a LIKE pattern."""
+    return (
+        str(value or "")
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+    )
+
+
 def job_decision(status: str) -> str:
     value = str(status or "").strip().lower()
     if value == "applied":
@@ -820,6 +830,7 @@ class Store:
         status: str = "",
         query: str = "",
         limit: int = 200,
+        offset: int = 0,
     ) -> list[dict[str, Any]]:
         clauses = []
         params: list[Any] = []
@@ -832,16 +843,18 @@ class Store:
             clauses.append("status = ?")
             params.append(status)
         if query:
-            like = "%" + query + "%"
+            like = "%" + _escape_like(query) + "%"
             clauses.append(
-                "(title LIKE ? OR company LIKE ? OR location LIKE ? OR location_text LIKE ?"
-                " OR sector LIKE ? OR market LIKE ? OR job_id LIKE ? OR reason LIKE ?)"
+                "(title LIKE ? ESCAPE '\\' OR company LIKE ? ESCAPE '\\'"
+                " OR location LIKE ? ESCAPE '\\' OR location_text LIKE ? ESCAPE '\\'"
+                " OR sector LIKE ? ESCAPE '\\' OR market LIKE ? ESCAPE '\\'"
+                " OR job_id LIKE ? ESCAPE '\\' OR reason LIKE ? ESCAPE '\\')"
             )
             params.extend([like, like, like, like, like, like, like, like])
         where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
         rows = self._conn.execute(
-            "SELECT * FROM jobs" + where + " ORDER BY seen_at DESC LIMIT ?",
-            [*params, limit],
+            "SELECT * FROM jobs" + where + " ORDER BY seen_at DESC LIMIT ? OFFSET ?",
+            [*params, max(1, int(limit)), max(0, int(offset))],
         ).fetchall()
         return [dict(row) for row in rows]
 
@@ -994,7 +1007,12 @@ class Store:
             resolved_location_text = resolved_location
         if not resolved_location:
             resolved_location = resolved_location_text
-        resolved_outcome = str(outcome or "").strip() or outcome_from_status(status)
+        resolved_outcome = str(outcome or "").strip()
+        mapped_outcome = outcome_from_status(status)
+        if not resolved_outcome or (
+            str(status or "").strip().lower() == "needs_review" and resolved_outcome == "seen"
+        ):
+            resolved_outcome = mapped_outcome
         resolved_sector = str(sector or "").strip()
         resolved_market = str(market or "").strip()
         if not resolved_sector:
@@ -1080,6 +1098,7 @@ class Store:
                     TRIM(COALESCE(sector, '')) = ''
                     OR TRIM(COALESCE(market, '')) = ''
                     OR TRIM(COALESCE(outcome, '')) = ''
+                    OR (status = 'needs_review' AND TRIM(COALESCE(outcome, '')) = 'seen')
                     OR TRIM(COALESCE(location_text, '')) = ''
                   )
                 ORDER BY seen_at DESC
