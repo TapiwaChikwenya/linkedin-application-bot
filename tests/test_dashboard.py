@@ -1236,6 +1236,22 @@ def test_login_reject_cross_origin(tmp_path):
     assert response.status_code == 403
 
 
+def test_mutations_reject_a_missing_host_header():
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from linkedin_easy_apply.dashboard.app import require_same_origin
+
+    request = SimpleNamespace(headers={"origin": "http://127.0.0.1:8787"})
+    try:
+        require_same_origin(request)
+    except HTTPException as exc:
+        assert exc.status_code == 403
+    else:
+        raise AssertionError("missing Host must be rejected")
+
+
 def test_run_controls_reject_cross_origin(tmp_path):
     client, _store = _client(tmp_path)
     headers = {"Origin": "http://evil.example"}

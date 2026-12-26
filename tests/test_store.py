@@ -46,6 +46,8 @@ def test_store_round_trip(tmp_path):
     store.add_event(run_id, "info", "4466303632", "applied")
     jobs = store.list_jobs(query="Acme")
     assert len(jobs) == 1
+    assert store.list_jobs(query="%") == []
+    assert store.list_jobs(query="_") == []
     assert jobs[0]["status"] == "applied"
     stored = store.get_job("4466303632")
     assert stored is not None

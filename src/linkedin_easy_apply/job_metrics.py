@@ -44,7 +44,7 @@ MARKET_TO_SECTOR = {
 }
 OUTCOMES = ("applied", "skipped", "failed", "seen")
 SKIP_STATUSES = frozenset(
-    {"skipped_filter", "skipped_fit", "already_applied", "page_timeout"}
+    {"skipped_filter", "skipped_fit", "needs_review", "already_applied", "page_timeout"}
 )
 METRICS_WINDOWS = ("today", "7d")
 SNIPPET_LIMIT = 1200

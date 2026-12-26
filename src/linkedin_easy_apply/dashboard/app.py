@@ -186,7 +186,7 @@ def require_same_origin(request: Request) -> None:
     referer = request.headers.get("referer") or ""
     host = request.headers.get("host") or ""
     if not host:
-        return
+        raise HTTPException(status_code=403, detail="Cross-origin form rejected")
     allowed = {f"http://{host}", f"https://{host}"}
     if origin and origin not in allowed:
         raise HTTPException(status_code=403, detail="Cross-origin form rejected")
