@@ -148,9 +148,11 @@ def compact_fit_profile(
     ]
     skill_years = {skill: years[skill] for skill in skills if skill in years}
     approved = compact_approved_answers(store, questions=None, limit=APPROVED_FACTS_LIMIT)
+    from linkedin_easy_apply.operator_settings import resolved_applicant_summary
+
     summary = compact_text(
-        str(getattr(cfg, "applicant_summary", "") or "")
-        or os.getenv("LINKEDIN_APPLICANT_SUMMARY", ""),
+        resolved_applicant_summary(store=store)
+        or str(getattr(cfg, "applicant_summary", "") or ""),
         400,
     )
     return {

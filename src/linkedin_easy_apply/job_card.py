@@ -169,7 +169,6 @@ def classify_card_apply(text: str, href: str = "", class_name: str = "") -> str:
         or "easy apply" in blob
         or "linkedin apply" in blob
         or "job-card-container__apply-method" in blob
-        or "linkedin-bug" in blob
     ):
         return APPLY_KIND_EASY
     return APPLY_KIND_MISSING

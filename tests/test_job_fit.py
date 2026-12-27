@@ -208,7 +208,9 @@ def test_build_fit_prompt_is_grounded_in_keywords_only(monkeypatch, tmp_path):
     store.approve_answer(row["id"], "9")
     monkeypatch.setattr(config, "keywords", ["Data Engineer", "SQL Developer"])
     monkeypatch.setattr(config, "years_experience", {"sql": 9, "default": 12})
+    store.set_setting("applicant_summary", "Azure data engineer in Dallas")
     profile = compact_fit_profile(config, store)
+    assert profile["summary"] == "Azure data engineer in Dallas"
     assert "default" not in profile["skills"]
     assert "sql" in profile["skills"]
     prompt = build_fit_prompt("Data Engineer", "Acme", LONG_SNIPPET, profile)
