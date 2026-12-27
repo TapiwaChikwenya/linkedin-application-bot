@@ -13,6 +13,7 @@ from linkedin_easy_apply.job_card import (
     SearchCard,
     apply_card_fallbacks,
     card_skip_decision,
+    classify_card_apply,
     jobs_allowed_to_open,
     normalize_job_id,
     parse_aria_label,
@@ -23,6 +24,11 @@ from linkedin_easy_apply.job_card import (
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "job_search_cards.html"
+
+
+def test_linkedin_bug_icon_alone_is_not_easy_apply():
+    assert classify_card_apply("Senior Data Engineer", "", "linkedin-bug") == APPLY_KIND_MISSING
+    assert classify_card_apply("Easy Apply", "", "linkedin-bug") == APPLY_KIND_EASY
 
 
 def test_normalize_job_id_accepts_urn_and_url():

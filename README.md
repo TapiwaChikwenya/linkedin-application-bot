@@ -45,9 +45,10 @@ From the console:
 - **Start run** starts Ollama (serves and pulls `llama3.2` if missing) then the Easy Apply worker.
 - **Stop** stops the worker only.
 - **Login** opens the bot Firefox profile at LinkedIn login (same flow as `--login`). Sign in, confirm the feed, close Firefox, then Start run.
-- **Stop Ollama** stops the `ollama serve` process this dashboard started.
+- **Stop Ollama** stops the local Ollama server, including a tray-started instance.
 - **Questions** reviews captured and generated prompts. Email is a text/email input (never a select of `[email]`); refresh the page so live SQLite backfill can rewrite old rows. **Generate seed questions** inserts pending-only rows (never auto-approved).
-- **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, and optional local-timezone run windows.
+- **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, optional local-timezone run windows, the applicant summary used by answer fill and job-fit, work history, and earliest start date.
+- **Settings** (`/models`) also lists local Ollama models, can pull a model, and can send a one-off chat against the selected model.
 - Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). See [docs/metrics.md](docs/metrics.md).
 
 You do **not** need `Start-Bot.cmd`, `Start-Ollama.cmd`, or `Login-LinkedIn.cmd` once the dashboard is open. Those files remain as optional fallbacks (headless worker, a manual `ollama pull`, or login from Explorer).
@@ -60,7 +61,9 @@ From PowerShell in the project folder:
 
 Then click **Start run**. Close the dashboard window to stop the console (the worker can keep running until you click Stop). The dashboard window stays open so errors are readable. Do not type `Activate.ps1` or `linkedin-easy-apply.exe` from inside `.venv\Scripts`; PowerShell ignores files in the current folder unless they are prefixed with `.\`.
 
-The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
+The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, local-timezone schedule, applicant summary, work history, and earliest start (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
+
+The worker scores job fit with the local Llama sidecar before opening a listing. Fit uses approved SQLite answers plus the Settings applicant summary. Search covers both the classic jobs list and the semantic `/jobs/search-results/` layout. Easy Apply is detected from “Easy Apply”, `openSDUIApplyFlow`, or the apply-method footer — a LinkedIn bug icon alone is not enough.
 
 The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM.
 
@@ -69,6 +72,10 @@ The package command still works after the virtual environment is activated:
 ```powershell
 .\.venv\Scripts\Activate.ps1
 linkedin-easy-apply --check
+linkedin-easy-apply --dashboard
+linkedin-easy-apply --login
+linkedin-easy-apply --pending-questions
+linkedin-easy-apply --approve-question ID --answer "..."
 linkedin-easy-apply
 ```
 
@@ -167,6 +174,9 @@ Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
   `LINKEDIN_APPLICANT_SUMMARY`. The local model will not invent essays.
 - Applications submitted through LinkedIn cannot generally be edited or withdrawn through Easy Apply.
 - Rapid or high-volume submissions may trigger platform limits.
+- LinkedIn prohibits unauthorized automation of the site. Caps stay at 12 per run and 25 per local day. This project does not bypass CAPTCHA, MFA, or those limits.
+- SQLite (`data/assistant.sqlite`) is the source of truth. Daily text logs are imported on dashboard startup.
+- **Stop Ollama** stops the local Ollama server even when the tray app started it.
 
 ## Roadmap
 
