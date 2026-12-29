@@ -395,6 +395,13 @@ def test_caps_and_schedule_settings_persist(tmp_path):
     assert cleared.json()["schedule"]["enabled"] is False
 
 
+def test_zero_application_caps_are_rejected(tmp_path):
+    client, store, _data_dir = _client(tmp_path)
+    rejected = client.post("/api/settings", json={"max_applications_per_day": 0})
+    assert rejected.status_code == 400
+    assert store.get_setting("max_applications_per_day") in {"", None}
+
+
 def test_settings_and_models_mutations_reject_cross_origin(tmp_path):
     client, store, _data_dir = _client(tmp_path)
     headers = {"Origin": "http://evil.example"}

@@ -1230,6 +1230,22 @@ def test_login_requires_firefox_profile(tmp_path, monkeypatch):
     assert "FIREFOX_PROFILE_PATH" in response.json()["error"]
 
 
+def test_mutations_reject_a_missing_host_header():
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from linkedin_easy_apply.dashboard.app import require_same_origin
+
+    request = SimpleNamespace(headers={})
+    try:
+        require_same_origin(request)
+    except HTTPException as exc:
+        assert exc.status_code == 403
+    else:
+        raise AssertionError("missing Host must be rejected")
+
+
 def test_login_reject_cross_origin(tmp_path):
     client, _store = _client(tmp_path)
     response = client.post("/api/login", headers={"Origin": "http://evil.example"})

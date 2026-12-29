@@ -1,4 +1,8 @@
+from pathlib import Path
+
 from linkedin_easy_apply.cli import build_parser, validate_configuration
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_check_flag():
@@ -110,3 +114,10 @@ def test_prepare_local_llm_prints_warmup(monkeypatch, capsys):
     )
     _prepare_local_llm()
     assert "Ollama warmup: model loaded" in capsys.readouterr().out
+
+
+def test_legacy_linkedin_main_applies_operator_overrides():
+    source = (REPO_ROOT / "linkedin.py").read_text(encoding="utf-8")
+    main = source.split("def main():", 1)[1]
+    assert "apply_operator_overrides" in main
+    assert main.index("apply_operator_overrides") < main.index("Linkedin(")

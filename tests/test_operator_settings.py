@@ -2,11 +2,22 @@ from datetime import datetime, timezone
 
 from linkedin_easy_apply.operator_settings import (
     normalize_windows,
+    resolve_application_caps,
     schedule_status,
 )
 from linkedin_easy_apply.quota import record_application, remaining_applications
 from linkedin_easy_apply.scheduler import RunScheduler
 from linkedin_easy_apply.store import Store
+
+
+def test_zero_caps_fall_back_to_defaults(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.set_setting("max_applications_per_day", "0")
+    store.set_setting("max_applications_per_run", "0")
+    caps = resolve_application_caps(store)
+    assert caps["max_per_run"] == 12
+    assert caps["max_per_day"] == 25
+    store.close()
 
 
 def test_remaining_applications_uses_operator_override(tmp_path):
