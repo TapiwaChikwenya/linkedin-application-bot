@@ -2854,6 +2854,10 @@ def main():
     start = time.time()
     bot = None
     store = Store(default_store_path())
+    import config as config_module
+    from linkedin_easy_apply.operator_settings import apply_operator_overrides
+
+    apply_operator_overrides(config_module, store=store)
     import_text_logs(store)
     run_id = os.environ.get("LINKEDIN_RUN_ID") or store.start_run()
     try:
