@@ -1,179 +1,179 @@
 # LinkedIn Easy Apply Assistant
 
-A configurable Selenium assistant for reviewing and completing LinkedIn Easy Apply forms. It supports
-Firefox and Chrome, authenticated Firefox profiles, contact-field completion, truthful experience
-answers, explicit Yes/No screening mappings, application audit logs, and failure diagnostics.
+Local operator console and Selenium worker for reviewing LinkedIn Easy Apply
+forms. Firefox and Chrome are supported. Contact fields, truthful experience
+answers, Yes/No screening maps, application audit logs, and failure diagnostics
+stay on this machine.
 
-> **Responsible use:** Review your answers and target roles that match your qualifications. This project
-> does not bypass CAPTCHA, multifactor authentication, security checks, or LinkedIn submission limits.
-> LinkedIn may limit or restrict automated activity. You are responsible for complying with platform
-> terms, applicable law, and employer requirements.
+> **Responsible use:** Review every answer. This project does not bypass
+> CAPTCHA, multifactor authentication, security checks, or LinkedIn submission
+> limits. LinkedIn prohibits unauthorized automation. Caps stay at **12 applies
+> per run** and **25 per local calendar day**. You are responsible for platform
+> terms, law, and employer requirements.
+
+## Features
+
+- Local dashboard at `http://127.0.0.1:8787` (`Start-Dashboard.cmd`)
+- Live run status, Start / Stop, Login, Stop Ollama
+- Applications history imported from daily text logs
+- Questions review, seed generation, approve / reject
+- Diagnostics with failure screenshots and HTML snapshots
+- Settings overlays in SQLite: Ollama model, resume PDF, caps, local-timezone schedule, work history, applicant summary
+- Local Llama sidecar for leftover short fields and job-fit scoring
+- Human pacing, local-day quota file, worker lease (one instance)
+- CLI: `--check`, `--login`, `--dashboard`, `--pending-questions`, `--approve-question`
 
 ## Requirements
 
 - Python 3.10–3.12
 - Firefox or Chrome
-- A LinkedIn account with an authenticated browser profile, or credentials supplied through local
-  environment variables
+- LinkedIn account via `FIREFOX_PROFILE_PATH` or local env credentials
+- Optional: [Ollama](https://ollama.com/download) with `llama3.2`
 
 ## Installation
-
-Clone the repository and create a virtual environment:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-```
-
-Create local configuration:
-
-```powershell
 Copy-Item .env.example .env
 ```
 
-Edit `.env`; it is ignored by Git. Prefer `FIREFOX_PROFILE_PATH` so LinkedIn login is retained without
-storing an account password. See [configuration documentation](docs/configuration.md).
+Prefer `FIREFOX_PROFILE_PATH` so login is retained without storing a password.
+See [docs/configuration.md](docs/configuration.md).
 
-The easiest way to run it on Windows is to double-click **one** shortcut:
+## Daily run
 
-- `Start-Dashboard.cmd` — opens the operator console at `http://127.0.0.1:8787`. That is the only `.cmd` you need after setup.
+Double-click **`Start-Dashboard.cmd`**. That is the only required shortcut.
 
-From the console:
+| Control | Effect |
+|---|---|
+| Start run | Starts Ollama if needed, pulls `llama3.2` if missing, then the worker |
+| Stop | Stops the worker |
+| Login | Opens the bot Firefox profile at LinkedIn login |
+| Stop Ollama | Stops the local Ollama process |
+| Questions | Review captured prompts; generate pending-only seeds |
+| Settings | Model, resume, caps, schedule, work history |
+| Live / Applications / Diagnostics | Status, history, screenshots, `GET /api/metrics` |
 
-- **Start run** starts Ollama (serves and pulls `llama3.2` if missing) then the Easy Apply worker.
-- **Stop** stops the worker only.
-- **Login** opens the bot Firefox profile at LinkedIn login (same flow as `--login`). Sign in, confirm the feed, close Firefox, then Start run.
-- **Stop Ollama** stops the `ollama serve` process this dashboard started.
-- **Questions** reviews captured and generated prompts. Email is a text/email input (never a select of `[email]`); refresh the page so live SQLite backfill can rewrite old rows. **Generate seed questions** inserts pending-only rows (never auto-approved).
-- **Settings** picks the Ollama model, uploads a resume PDF, sets daily/run caps, and optional local-timezone run windows.
-- Live / Applications / Diagnostics cover status, history, screenshots, and operator metrics (`GET /api/metrics`). See [docs/metrics.md](docs/metrics.md).
-
-You do **not** need `Start-Bot.cmd`, `Start-Ollama.cmd`, or `Login-LinkedIn.cmd` once the dashboard is open. Those files remain as optional fallbacks (headless worker, a manual `ollama pull`, or login from Explorer).
-
-From PowerShell in the project folder:
+`Start-Bot.cmd`, `Start-Ollama.cmd`, and `Login-LinkedIn.cmd` remain optional
+fallbacks.
 
 ```powershell
 .\Start-Dashboard.cmd
-```
-
-Then click **Start run**. Close the dashboard window to stop the console (the worker can keep running until you click Stop). The dashboard window stays open so errors are readable. Do not type `Activate.ps1` or `linkedin-easy-apply.exe` from inside `.venv\Scripts`; PowerShell ignores files in the current folder unless they are prefixed with `.\`.
-
-The default pace is human-like: long pauses between jobs, slower typing, and a stop after 12 applies in a run or 25 in a **local** calendar day. Dashboard **Settings** edits model, resume PDF, caps, and local-timezone schedule (SQLite overlay; `.env` is fallback). See [running documentation](docs/running.md).
-
-The worker fills approved dashboard answers first, then specific `config.py` bootstrap maps, then a local Llama sidecar for leftovers. Approving questions grows SQLite RAG memory; it does not fine-tune Ollama. Install Ollama from https://ollama.com/download once. After that, dashboard **Start run** starts `ollama serve` and pulls `llama3.2` if it is missing. `Start-Ollama.cmd` is only a manual fallback. Details are in [docs/llm.md](docs/llm.md). Keeping the model loaded uses RAM.
-
-The package command still works after the virtual environment is activated:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
+linkedin-easy-apply --dashboard
 linkedin-easy-apply --check
 linkedin-easy-apply
-```
-
-The legacy command remains supported:
-
-```powershell
 python linkedin.py
 ```
 
-Run only one instance at a time. Complete any CAPTCHA, multifactor authentication, or account-security
-prompt manually.
+`linkedin-easy-apply` applies Settings overlays before the worker starts.
+`python linkedin.py` is the legacy entry point and still reads `config.py` /
+`.env` unless a later change wires the same overlays.
+
+Complete CAPTCHA, MFA, or account-security prompts manually. Run one instance.
 
 ## Configuration
 
-Search preferences and truthful screening mappings are defined in `config.py`. Secrets and personal
-values are environment-based:
+Search keywords and bootstrap screening maps live in `config.py`. Secrets stay
+in `.env`:
 
-```dotenv
-FIREFOX_PROFILE_PATH=C:\Users\you\AppData\Roaming\Mozilla\Firefox\Profiles\profile-name
-LINKEDIN_EMAIL=you@example.com
-LINKEDIN_PASSWORD=
-LINKEDIN_PHONE_NUMBER=5551234567
-LINKEDIN_APPLICATION_CITY=Dallas, Texas, United States
-LINKEDIN_RESUME_PATH=C:\path\to\resume.pdf
-```
-If you use Chrome, set `LINKEDIN_EMAIL` and `LINKEDIN_PASSWORD`. Firefox can reuse `FIREFOX_PROFILE_PATH` instead of storing a password.
+| Variable | Purpose |
+|---|---|
+| `FIREFOX_PROFILE_PATH` | Authenticated Firefox profile |
+| `LINKEDIN_EMAIL` / `LINKEDIN_PASSWORD` | Needed for Chrome or a logged-out Firefox |
+| `LINKEDIN_PHONE_NUMBER` | Contact phone |
+| `LINKEDIN_APPLICATION_CITY` | Application city |
+| `LINKEDIN_RESUME_PATH` | Resume PDF |
+| `LINKEDIN_PACE` | `human` (default) or `fast` for local tests |
+| `LINKEDIN_MAX_APPLICATIONS_PER_RUN` | Default 12 |
+| `LINKEDIN_MAX_APPLICATIONS_PER_DAY` | Default 25, local calendar day |
+| `LINKEDIN_LLM` / `OLLAMA_HOST` / `OLLAMA_MODEL` | Local sidecar |
+| `LINKEDIN_JOB_FIT_THRESHOLD` | Skip listings below this fit score |
+| `LINKEDIN_APPLICANT_SUMMARY` | Extra facts for free-text questions |
 
-Unknown screening questions are not invented as long essays. Approved SQLite answers fill first,
-then specific `config.py` **bootstrap** maps (not generic experience→Yes or
-`years_experience["default"]` — those catch-alls are removed). If Ollama is running
-locally, leftover short fields can be generated from resume facts plus those approved answers.
-Approving Questions rows grows RAG memory; it does not fine-tune Ollama.
-See [docs/llm.md](docs/llm.md). Never put a password, session cookie, phone number, resume, or
-browser profile path in a committed file.
+Dashboard Settings override model, resume, caps, and schedule in SQLite.
+`.env` is the fallback. Invalid schedule JSON does not auto-start and reports
+`active: false`.
+
+Unknown questions fill from approved SQLite answers, then specific `config.py`
+maps. The local model does not invent essays. See [docs/llm.md](docs/llm.md).
+
+## Dashboard HTTP API
+
+Bound to `127.0.0.1:8787` only.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` `/applications` `/questions` `/diagnostics` `/models` `/settings` | Operator pages |
+| GET | `/api/status` `/api/metrics` `/api/jobs` `/api/artifacts` | Live state |
+| GET | `/artifacts/{name}` | Failure screenshots and HTML |
+| POST | `/api/run/start` `/api/run/stop` `/api/ollama/stop` `/api/login` | Run control |
+| GET/POST | `/api/questions*` | Review, classify, seed, approve, reject |
+| GET/POST | `/api/settings` | Operator overlays |
+| GET/POST | `/api/models*` `/api/resumes*` | Model picker, chat, resume upload |
 
 ## Output and diagnostics
 
-Runtime artifacts are written under `data/`:
+Runtime files under `data/` (gitignored):
 
-- `Applied Jobs DATA - YYYYMMDD.txt` — local application audit log
-- `easy_apply_failure_JOB_ID.png` — screenshot at failure
-- `easy_apply_failure_JOB_ID.html` — application modal HTML
-- `easy_apply_page_JOB_ID.html` — full page HTML for selector diagnosis
-
-The entire directory is ignored by Git because these files can contain personal information.
+- `assistant.sqlite` — jobs, questions, settings, metrics
+- `Applied Jobs DATA - YYYYMMDD.txt` — application audit log
+- `easy_apply_failure_JOB_ID.png` / `.html` — failure diagnostics
+- `easy_apply_page_JOB_ID.html` — full page HTML
+- `question_capture.jsonl` — captured screening prompts
+- `quota.json` — local-day apply count
+- `resumes/` — uploaded PDFs
 
 ## Development
 
-The default **regression gate** for any new feature is:
-
 ```powershell
 python -m pytest tests -q
-```
-
-That is also `addopts = "-q"` plus `testpaths = ["tests"]` in `pyproject.toml`. Run it
-before considering a feature done. It uses TestClient and mocks; it does **not** start
-the LinkedIn worker and does **not** `ollama pull` large models.
-
-```powershell
 .\scripts\test-regression.ps1
 python -m ruff check src tests
 python -m build
 ```
 
-`scripts/test-regression.ps1` runs `pytest tests -q` then Ruff. GitHub Actions
-(`.github/workflows/ci.yml`) runs the same pytest command on Python 3.10–3.12.
-Settings/Ollama picker/resume coverage lives in `tests/test_models_settings.py`
-(plus dashboard/store/question tests). See [CONTRIBUTING.md](CONTRIBUTING.md) and
-[SECURITY.md](SECURITY.md) before opening a pull request.
+Pytest uses TestClient and mocks. It does not start the LinkedIn worker.
+GitHub Actions runs pytest on Python 3.10–3.12. See [CONTRIBUTING.md](CONTRIBUTING.md)
+and [SECURITY.md](SECURITY.md).
+
+## Docs
+
+- [docs/dashboard.md](docs/dashboard.md) — operator console
+- [docs/running.md](docs/running.md) — pace, caps, schedule
+- [docs/configuration.md](docs/configuration.md) — env and Settings
+- [docs/llm.md](docs/llm.md) — Ollama sidecar
+- [docs/metrics.md](docs/metrics.md) — operator metrics
+- [docs/architecture.md](docs/architecture.md) — components
+- [docs/roadmap.md](docs/roadmap.md) — planned work
 
 ## Project layout
 
 ```text
 .
-├── Start-Dashboard.cmd       # the only required shortcut: opens 127.0.0.1:8787
-├── Start-Ollama.cmd          # optional fallback: pull llama3.2 by hand
-├── Start-Bot.cmd             # optional fallback: worker without the dashboard
-├── Login-LinkedIn.cmd        # optional fallback: same as dashboard Login
-├── src/linkedin_easy_apply/  # installable CLI package
-├── tests/                    # offline unit tests (pytest tests -q)
-├── scripts/test-regression.ps1  # local regression gate wrapper
-├── docs/                     # operator documentation
-├── .github/workflows/        # continuous integration
-├── linkedin.py               # browser workflow and compatibility entry point
-├── config.py                 # non-secret search and answer rules
-├── constants.py              # timing and pagination constants
-├── utils.py                  # URL, browser, and audit helpers
-└── pyproject.toml            # package and tool configuration
+├── Start-Dashboard.cmd
+├── Start-Ollama.cmd
+├── Start-Bot.cmd
+├── Login-LinkedIn.cmd
+├── src/linkedin_easy_apply/
+├── tests/
+├── scripts/test-regression.ps1
+├── docs/
+├── linkedin.py
+├── config.py
+├── constants.py
+├── utils.py
+└── pyproject.toml
 ```
 
 ## Known limitations
 
-- LinkedIn changes its DOM frequently; accessible selectors and saved diagnostics reduce but do not
-  eliminate maintenance.
-- Employer-specific free-text questions still need facts in the resume, `config.py`, or
-  `LINKEDIN_APPLICANT_SUMMARY`. The local model will not invent essays.
-- Applications submitted through LinkedIn cannot generally be edited or withdrawn through Easy Apply.
+- LinkedIn changes its DOM frequently.
+- Free-text questions need facts in the resume, `config.py`, or the applicant summary.
+- Easy Apply submissions generally cannot be edited or withdrawn.
 - Rapid or high-volume submissions may trigger platform limits.
-
-## Roadmap
-
-A local Llama sidecar scores job fit and fills leftover Easy Apply fields from
-approved RAG memory. See [llm.md](docs/llm.md). Daily operation is: open
-`Start-Dashboard.cmd`, click **Start run**. Search keywords stay in `config.py`;
-model / resume / caps / schedule are on **Settings**.
 
 ## License
 

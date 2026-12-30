@@ -184,7 +184,7 @@ flowchart TD
 
 - Invalid model name is rejected by `normalize_model_name`.
 - Resume override is ignored when the path is missing; config fallback is used.
-- Invalid schedule JSON reports `reason: invalid schedule` and does not auto-start.
+- Invalid schedule JSON reports `reason: invalid schedule`, sets `active` to false, and does not auto-start.
 - Caps above 500 are clamped. Missing keys keep env defaults.
 - Pytest does not open the real `data/assistant.sqlite` unless `LINKEDIN_STORE_PATH` is set.
 
