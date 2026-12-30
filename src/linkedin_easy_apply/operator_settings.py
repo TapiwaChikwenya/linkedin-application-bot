@@ -394,10 +394,10 @@ def schedule_status(
         parsed = windows if windows is not None else normalize_windows(
             load_operator_settings(store).get(SETTING_SCHEDULE) or "[]"
         )
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         return {
             "enabled": False,
-            "active": True,
+            "active": False,
             "reason": "invalid schedule: " + str(exc),
             "windows": [],
             "timezone": str(current.tzname() or "local"),
