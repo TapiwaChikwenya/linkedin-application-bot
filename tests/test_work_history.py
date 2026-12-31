@@ -2,11 +2,12 @@
 
 import pytest
 
-from linkedin_easy_apply.operator_settings import parse_work_history
+from linkedin_easy_apply.operator_settings import parse_work_history, resolved_work_history
 from linkedin_easy_apply.page_snapshot import (
     grounded_control_value,
     stamp_work_history,
 )
+from linkedin_easy_apply.store import Store
 
 MONTHS = [
     "Month",
@@ -138,3 +139,12 @@ def test_single_start_pair_still_uses_config_month(monkeypatch):
 def test_parse_work_history_rejects_a_bad_month():
     with pytest.raises(ValueError):
         parse_work_history([{"company": "X", "start_month": "Smarch", "start_year": "2019"}])
+
+
+def test_corrupt_saved_work_history_returns_empty_list(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.set_setting("work_history", '{"company":"Acme"}')
+    assert resolved_work_history(store) == []
+    store.set_setting("work_history", "[{]")
+    assert resolved_work_history(store) == []
+    store.close()
