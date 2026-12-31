@@ -50,6 +50,29 @@ def test_import_text_logs(tmp_path):
     store.close()
 
 
+def test_import_does_not_downgrade_a_saved_apply(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.upsert_job(
+        "1111111111",
+        title="Senior Data Engineer",
+        company="Acme",
+        status="applied",
+        reason="Just Applied",
+        applied_at="2026-09-17T12:00:00+00:00",
+    )
+    log = tmp_path / "Applied Jobs DATA - 20260917.txt"
+    log.write_text(
+        "---- Applied Jobs Data ---- created at: 20260917\n"
+        "12 | Senior Data Engineer | Acme | Remote | Remote | 1 day ago |  | "
+        "* Couldn't apply: https://www.linkedin.com/jobs/view/1111111111\n",
+        encoding="utf-8",
+    )
+    import_text_logs(store, str(tmp_path))
+    job = store.get_job("1111111111")
+    assert job["status"] == "applied"
+    store.close()
+
+
 def test_reimport_does_not_move_an_existing_apply_onto_today(tmp_path):
     log = tmp_path / "Applied Jobs DATA - 20260917.txt"
     log.write_text(SAMPLE, encoding="utf-8")

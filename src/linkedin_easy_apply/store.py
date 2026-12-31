@@ -685,6 +685,15 @@ class Store:
             "SELECT * FROM jobs WHERE job_id = ?", (job_id,)
         ).fetchone()
         now = utc_now()
+        # A confirmed apply stays applied. A later skip/fail line in a daily
+        # log, or a truncated rewrite of that log, must not erase it.
+        if (
+            existing
+            and existing["status"] in {"applied", "already_applied"}
+            and status not in {"applied", "already_applied"}
+        ):
+            status = existing["status"]
+            reason = existing["reason"] or reason
         # Keep the first applied_at. A later import must not move yesterday's
         # apply onto today and burn the daily cap.
         if status == "applied":

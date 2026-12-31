@@ -47,6 +47,31 @@ def test_schedule_window_excludes_evening_and_weekend():
     assert saturday["active"] is False
 
 
+def test_invalid_schedule_json_is_inactive(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.set_setting("schedule_windows", "{not-json")
+    status = schedule_status(
+        store,
+        now=datetime(2026, 9, 18, 12, 0, tzinfo=timezone.utc),
+    )
+    assert status["enabled"] is False
+    assert status["active"] is False
+    assert "invalid schedule" in status["reason"]
+    store.close()
+
+
+def test_schedule_object_instead_of_list_is_inactive(tmp_path):
+    store = Store(str(tmp_path / "assistant.sqlite"))
+    store.set_setting("schedule_windows", '{"days":[0]}')
+    status = schedule_status(
+        store,
+        now=datetime(2026, 9, 18, 12, 0, tzinfo=timezone.utc),
+    )
+    assert status["enabled"] is False
+    assert status["active"] is False
+    store.close()
+
+
 def test_empty_schedule_is_manual_only():
     status = schedule_status(now=datetime(2026, 9, 18, 12, 0, tzinfo=timezone.utc), windows=[])
     assert status["enabled"] is False

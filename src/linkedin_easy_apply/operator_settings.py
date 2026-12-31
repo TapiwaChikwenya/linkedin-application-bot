@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from datetime import datetime, time
@@ -10,6 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from linkedin_easy_apply.store import Store, default_store_path
+
+log = logging.getLogger(__name__)
 
 DEFAULT_RUN_CAP = 12
 DEFAULT_DAY_CAP = 25
@@ -249,7 +252,8 @@ def resolved_work_history(
     if raw:
         try:
             return parse_work_history(raw)
-        except ValueError:
+        except (ValueError, TypeError):
+            log.warning("Saved work history could not be read; treating it as empty.")
             return []
     import config as default_config
 
@@ -259,7 +263,8 @@ def resolved_work_history(
         return []
     try:
         return parse_work_history(configured)
-    except ValueError:
+    except (ValueError, TypeError):
+        log.warning("Configured work history could not be read; treating it as empty.")
         return []
 
 
@@ -394,10 +399,10 @@ def schedule_status(
         parsed = windows if windows is not None else normalize_windows(
             load_operator_settings(store).get(SETTING_SCHEDULE) or "[]"
         )
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         return {
             "enabled": False,
-            "active": True,
+            "active": False,
             "reason": "invalid schedule: " + str(exc),
             "windows": [],
             "timezone": str(current.tzname() or "local"),
