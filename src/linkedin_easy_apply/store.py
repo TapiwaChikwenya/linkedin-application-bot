@@ -2099,6 +2099,11 @@ class Store:
             (name, str(value if value is not None else ""), utc_now()),
         )
 
+    def set_settings(self, values: dict[str, str]) -> None:
+        """Write several operator settings in the current transaction."""
+        for key, value in values.items():
+            self.set_setting(key, value)
+
     def list_settings(self) -> dict[str, str]:
         rows = self._conn.execute("SELECT key, value FROM operator_settings").fetchall()
         return {str(row["key"]): str(row["value"] or "") for row in rows}
@@ -2203,6 +2208,7 @@ def _bind_store_connections() -> None:
         "merge_question_into",
         "merge_duplicate_question",
         "set_setting",
+        "set_settings",
         "add_chat_message",
         "set_resume_job",
     ):

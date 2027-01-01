@@ -109,46 +109,51 @@ def register_operator_routes(
 
         require_same_origin(request)
         body = await mutation_payload(request)
+        pending: dict[str, str] = {}
+        model_name = ""
+        schedule_saved = False
         try:
             model_value = body.get("ollama_model") if "ollama_model" in body else body.get("model")
             if str(model_value or "").strip():
-                name = normalize_model_name(str(model_value or ""))
-                store.set_setting(SETTING_OLLAMA_MODEL, name)
-                if hasattr(ollama, "model"):
-                    ollama.model = name
-                clear_status_cache()
+                model_name = normalize_model_name(str(model_value or ""))
+                pending[SETTING_OLLAMA_MODEL] = model_name
             day_value = (
                 body.get("max_applications_per_day")
                 if "max_applications_per_day" in body
                 else body.get("day_cap", body.get("max_per_day"))
             )
             if day_value is not None and day_value != "":
-                store.set_setting(SETTING_DAY_CAP, str(int(day_value)))
+                pending[SETTING_DAY_CAP] = str(int(day_value))
             run_value = (
                 body.get("max_applications_per_run")
                 if "max_applications_per_run" in body
                 else body.get("run_cap", body.get("max_per_run"))
             )
             if run_value is not None and run_value != "":
-                store.set_setting(SETTING_RUN_CAP, str(int(run_value)))
+                pending[SETTING_RUN_CAP] = str(int(run_value))
             if "applicant_summary" in body:
-                store.set_setting(
-                    SETTING_SUMMARY,
-                    redact_secrets(str(body.get("applicant_summary") or ""))[:MAX_SUMMARY_CHARS],
-                )
+                pending[SETTING_SUMMARY] = redact_secrets(
+                    str(body.get("applicant_summary") or "")
+                )[:MAX_SUMMARY_CHARS]
             if "work_history" in body:
                 entries = parse_work_history(body.get("work_history"))
-                store.set_setting(SETTING_WORK_HISTORY, json.dumps(entries))
+                pending[SETTING_WORK_HISTORY] = json.dumps(entries)
             if "earliest_start_date" in body:
-                store.set_setting(
-                    SETTING_EARLIEST_START,
-                    normalize_start_date(str(body.get("earliest_start_date") or "")),
+                pending[SETTING_EARLIEST_START] = normalize_start_date(
+                    str(body.get("earliest_start_date") or "")
                 )
             if "schedule_windows" in body or "windows" in body:
                 windows = normalize_windows(body.get("schedule_windows", body.get("windows")))
-                store.set_setting(SETTING_SCHEDULE, json.dumps(windows))
-                if on_schedule_saved is not None:
-                    on_schedule_saved()
+                pending[SETTING_SCHEDULE] = json.dumps(windows)
+                schedule_saved = True
+            if pending:
+                store.set_settings(pending)
+            if model_name:
+                if hasattr(ollama, "model"):
+                    ollama.model = model_name
+                clear_status_cache()
+            if schedule_saved and on_schedule_saved is not None:
+                on_schedule_saved()
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except sqlite3.OperationalError as extra:
