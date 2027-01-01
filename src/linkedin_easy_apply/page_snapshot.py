@@ -140,8 +140,7 @@ const metas = elements.map((el) => {
     el.required ||
     el.getAttribute("aria-required") === "true" ||
     /required/.test(question.toLowerCase()) ||
-    /this field is required/i.test(helperText) ||
-    invalid
+    /this field is required/i.test(helperText)
   );
   const value = (el.value || el.getAttribute("aria-valuetext") || "").trim();
   const checked = !!(el.checked || el.getAttribute("aria-checked") === "true");
@@ -155,6 +154,7 @@ const metas = elements.map((el) => {
     value,
     checked,
     required,
+    invalid,
     options,
     testid: el.getAttribute("data-testid") || "",
   };
@@ -544,6 +544,31 @@ def unanswered_required_fields(fields: list[dict[str, Any]]) -> list[dict[str, A
         if field.get("required"):
             leftover.append(field)
     return leftover
+
+
+def match_answer_field(
+    question: str,
+    fields: list[dict[str, Any]],
+) -> tuple[int | None, dict[str, Any] | None]:
+    """Pick one field for an LLM answer. Exact labels win; a fuzzy hit must be unique."""
+    needle = " ".join(str(question or "").lower().split())
+    if not needle:
+        return None, None
+    exact: list[tuple[int, dict[str, Any]]] = []
+    fuzzy: list[tuple[int, dict[str, Any]]] = []
+    for index, field in enumerate(fields):
+        hay = " ".join(str(field.get("question") or "").lower().split())
+        if not hay:
+            continue
+        if needle == hay:
+            exact.append((index, field))
+        elif needle in hay or hay in needle:
+            fuzzy.append((index, field))
+    if len(exact) == 1:
+        return exact[0]
+    if not exact and len(fuzzy) == 1:
+        return fuzzy[0]
+    return None, None
 
 
 def unanswered_required_reason(fields: list[dict[str, Any]] | None) -> str:

@@ -404,6 +404,20 @@ def test_settings_and_models_mutations_reject_cross_origin(tmp_path):
     assert store.get_setting("ollama_model") == ""
 
 
+def test_invalid_work_history_does_not_persist_earlier_settings(tmp_path):
+    client, store, _data_dir = _client(tmp_path)
+    before = store.get_setting("max_applications_per_day")
+    response = client.post(
+        "/api/settings",
+        json={
+            "max_applications_per_day": 9,
+            "work_history": [{"company": "Acme", "start_month": "Smarch", "start_year": "2019"}],
+        },
+    )
+    assert response.status_code == 400
+    assert store.get_setting("max_applications_per_day") == before
+
+
 def test_questions_page_and_api_still_200(tmp_path):
     client, _store, _data_dir = _client(tmp_path)
     page = client.get("/questions")

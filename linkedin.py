@@ -2357,13 +2357,9 @@ class Linkedin:
             question = item.get("question") or ""
             target = None
             target_index = None
-            needle = " ".join(question.lower().split())
-            for index, field in enumerate(askable):
-                hay = " ".join(str(field.get("question") or "").lower().split())
-                if hay and (needle == hay or needle in hay or hay in needle):
-                    target = field
-                    target_index = index
-                    break
+            from linkedin_easy_apply.page_snapshot import match_answer_field
+
+            target_index, target = match_answer_field(question, askable)
             if target:
                 target["_llm_value"] = item.get("value") or ""
             if target and self.fill_control(target, item.get("value") or ""):
@@ -2679,11 +2675,10 @@ class Linkedin:
 
     @staticmethod
     def yesNoAnswerForQuestion(question):
-        from linkedin_easy_apply.facts import mapped_yes_no_rules
+        from linkedin_easy_apply.facts import mapped_yes_no_rules, yes_no_rule_matches
 
-        normalized = " ".join(question.lower().replace("‑", "-").split())
         for keywords, answer in mapped_yes_no_rules(getattr(config, "yes_no_answers", [])):
-            if all(keyword.lower() in normalized for keyword in keywords):
+            if yes_no_rule_matches(question, keywords):
                 return answer
         return None
 

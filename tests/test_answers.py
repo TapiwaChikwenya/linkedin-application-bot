@@ -14,6 +14,36 @@ def test_unknown_yes_no_question_is_not_guessed():
     assert Linkedin.yesNoAnswerForQuestion("What is your favorite color?") is None
 
 
+def test_llm_answer_does_not_bind_to_an_ambiguous_substring():
+    from linkedin_easy_apply.page_snapshot import match_answer_field
+
+    fields = [
+        {"question": "City"},
+        {"question": "City of residence"},
+    ]
+    index, field = match_answer_field("City", fields)
+    assert index == 0
+    assert field["question"] == "City"
+    index, field = match_answer_field("City", [
+        {"question": "City of birth"},
+        {"question": "City of residence"},
+    ])
+    assert field is None
+
+
+def test_snapshot_js_does_not_treat_invalid_as_required():
+    from linkedin_easy_apply.page_snapshot import COLLECT_JS
+
+    required_block = COLLECT_JS.split("const required", 1)[1].split(";", 1)[0]
+    assert "invalid" not in required_block
+
+
+def test_negated_remote_question_is_not_yes():
+    assert Linkedin.yesNoAnswerForQuestion("This position is not remote.") is None
+    assert Linkedin.yesNoAnswerForQuestion("Are you willing to work remotely?") == "Yes"
+    assert Linkedin.yesNoAnswerForQuestion("Is this a remote role?") == "Yes"
+
+
 def test_generic_experience_is_not_yes(monkeypatch):
     import config
 

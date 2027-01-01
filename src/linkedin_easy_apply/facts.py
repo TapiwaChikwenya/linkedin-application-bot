@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,32 @@ def mapped_years_experience(raw: dict[str, Any] | None) -> dict[str, Any]:
             continue
         cleaned[skill] = value
     return cleaned
+
+
+_NEGATION_BEFORE = re.compile(
+    r"(?:\bnot\b|\bno\b|\bwithout\b|\bnever\b|n't)\s+(?:\w+\s+){0,3}$",
+    re.IGNORECASE,
+)
+
+
+def keyword_matches_question(question: str, keyword: str) -> bool:
+    """True when ``keyword`` appears as its own token and is not negated."""
+    text = " ".join(str(question or "").casefold().replace("‑", "-").split())
+    needle = " ".join(str(keyword or "").casefold().split())
+    if not text or not needle:
+        return False
+    # Allow a short suffix so "remote" still matches "remotely".
+    pattern = re.compile(r"(?<!\w)" + re.escape(needle) + r"\w*")
+    for match in pattern.finditer(text):
+        prefix = text[: match.start()]
+        if _NEGATION_BEFORE.search(prefix):
+            continue
+        return True
+    return False
+
+
+def yes_no_rule_matches(question: str, keywords: tuple[str, ...] | list[str]) -> bool:
+    return all(keyword_matches_question(question, word) for word in keywords)
 
 
 def mapped_yes_no_rules(raw: Any | None) -> list[tuple[tuple[str, ...], str]]:

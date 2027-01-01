@@ -14,6 +14,7 @@ from linkedin_easy_apply.facts import (
     extract_resume_text,
     mapped_years_experience,
     mapped_yes_no_rules,
+    yes_no_rule_matches,
 )
 from linkedin_easy_apply.question_capture import normalize_question, option_set_hash
 
@@ -114,7 +115,7 @@ def proposed_from_operator_rules(question: str, rules: Any) -> str:
     if not text:
         return ""
     for keywords, answer in mapped_yes_no_rules(rules):
-        if all(word.casefold() in text for word in keywords):
+        if yes_no_rule_matches(question, keywords):
             choice = str(answer).strip()
             if choice in {"Yes", "No"}:
                 return choice
